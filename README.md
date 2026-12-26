@@ -9,6 +9,8 @@ Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustracio
 3. Cada jugador escanea el QR con su celular, o abre la página y escribe el PIN. Cada quien usa su propio internet (WiFi o datos).
 En la laptop, pulse **🎛 MODO ANFITRIÓN**: un panel con el cantor (sacar, automático), la sala con PIN y QR, la tabla de jugadores (a cuántas cartas o bolas está cada uno de ganar, marcadas, premios y lo ganado), el juego y el patrón, la bolsa, los premios con su botón **Rifar**, la pantalla TV y nueva ronda. Desmarque **«El anfitrión también juega»** si la laptop solo dirige la partida: así no tiene cartón ni paga cuota.
 
+Antes de empezar la ronda, el anfitrión puede pulsar **🗳 Que voten**: cada jugador elige Lotería o Bingo en su celular, el conteo se ve en vivo (también en la TV), la votación se cierra sola cuando votaron todos y gana el juego con más votos (un empate se sortea).
+
 4. Pulse **📺** para la pantalla de la TV. Lo más fácil: abra la dirección que muestra (`tv.html?sala=PIN`) en el **navegador de la TV** o en otra computadora conectada a la TV; se une a la sala como espectador. Desde Chrome o Edge en una computadora también puede enviarla por **Chromecast** (Android y iPhone no permiten enviar páginas al Chromecast; en Android use *Transmitir pantalla*). La TV muestra el PIN y el QR para que otros entren.
 
 La partida corre en la pestaña del anfitrión: manténgala abierta y la computadora sin suspender. Si se recarga, la sala se recupera con el mismo PIN y los jugadores se reconectan solos. La conexión entre dispositivos es directa (WebRTC); el servicio gratuito de PeerJS solo se usa para presentarlos. Con datos móviles, algunas operadoras bloquean conexiones directas: si un celular no logra entrar, que se conecte al WiFi.

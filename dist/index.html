@@ -13,7 +13,7 @@
  <div class="hv-col"><div class="section-title"><div><small>LA SALA</small><h2>Entrar a jugar</h2></div></div><div id="hvRoom"></div>
   <div class="section-title hv-gap"><div><small>EN LA MESA</small><h2>Jugadores <span id="hvPlayerCount" class="count light"></span></h2></div></div><div class="hv-table-wrap"><table class="hv-table"><thead><tr><th>Jugador</th><th>Cartón</th><th>Marcadas</th><th>🏆</th><th>🎁</th><th>Ganado</th></tr></thead><tbody id="hvPlayers"></tbody></table></div></div>
  <div class="hv-col"><div class="section-title"><div><small>LA PARTIDA</small><h2 id="hvRound">Ronda 1</h2></div></div>
-  <div class="hv-config"><label for="hvGame">Juego</label><select id="hvGame"></select><label for="hvMode">Victoria</label><select id="hvMode"></select></div>
+  <div class="hv-config"><label for="hvGame">Juego</label><select id="hvGame"></select><label for="hvMode">Victoria</label><select id="hvMode"></select></div><button class="primary full" id="hvVote">🗳 Que voten: ¿Lotería o Bingo?</button>
   <label class="hv-check"><input type="checkbox" id="hvHostPlays"> El anfitrión también juega (tiene cartón y paga cuota)</label>
   <div class="section-title hv-gap"><div><small>LA BOLSA</small><h2>Premios</h2></div><button class="subtle" id="hvPrizeCfg">⚙ Cuota y premios extra</button></div>
   <div id="hvPot" class="pot"></div><div id="hvPrizes"></div>
@@ -28,7 +28,7 @@
 <div class="progress"><div id="progress"></div></div><p class="remaining" id="remaining">54 cartas por salir</p>
 </aside>
 <section class="board-panel"><div class="section-title"><div><small>SU TABLERO</small><h2 id="playerTitle">Mi cartón</h2></div><div class="mark-count"><b id="marked">0</b> / <span id="markTotal">16</span> marcadas</div></div>
-<div class="board-toolbar"><div class="mode"><label for="game">Juego</label><select id="game"></select><label for="mode">Victoria</label><select id="mode"></select></div><button class="subtle" id="shuffle">⟳ Cambiar cartón</button></div>
+<div class="board-toolbar"><div class="mode"><label for="game">Juego</label><select id="game"></select><label for="mode">Victoria</label><select id="mode"></select></div><button class="subtle" id="voteBtn" hidden>🗳 Votar juego</button><button class="subtle" id="shuffle">⟳ Cambiar cartón</button></div>
 <div class="board" id="board"></div>
 <div class="board-footer"><div><b id="hintTitle">Marque las cartas que salgan</b><small id="hint">Complete el patrón para ganar.</small></div><button class="claim" id="claim">¡LOTERÍA!</button></div>
 </section>

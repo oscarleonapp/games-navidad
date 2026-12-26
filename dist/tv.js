@@ -2,7 +2,7 @@
 // anfitrión por BroadcastChannel (mismo navegador), así también funciona desde GitHub Pages.
 const $=id=>document.getElementById(id),C=id=>DECK[id-1];
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let lastGame='',room=null,roomKey='',state=null,lastKey='',lastDraw=null,winnerShown=null,resultShown=0,resultUntil=0;
+let voteShownTv='',voteUntil=0,lastGame='',room=null,roomKey='',state=null,lastKey='',lastDraw=null,winnerShown=null,resultShown=0,resultUntil=0;
 const money=c=>(state&&state.config?state.config.currency:'Q')+Math.round(c/100);
 function card(c){return '<div class="lot-card illustrated"><span class="artwork art-'+c.id+'" aria-hidden="true"></span><span class="num">'+String(c.id).padStart(2,'0')+'</span><span class="name">'+safe(c.name)+'</span></div>'}
 
@@ -26,10 +26,12 @@ function renderJoin(){const el=$('tvJoin'),k=room?room.pin:'';if(k===roomKey)ret
 function overlay(){
  const s=state,o=$('tvOverlay'),q=s.guess;let html='',key='';
  if(s.winner){key='w'+s.round;html='<div class="tv-big">🏆</div><h1>'+(s.word||'¡LOTERÍA!')+'</h1><div class="tv-name">'+safe(s.winner.name)+'</div>'+(s.winner.amount!=null?'<p>Gana el 1er lugar: <b>'+money(s.winner.amount)+'</b></p>':'')}
+ else if(s.vote&&s.vote.open){const v=s.vote;key='v'+v.seq+':'+v.voted;html='<div class="tv-big">🗳</div><h1>¿Qué jugamos?</h1><p>Vote en su celular · <b>'+v.voted+' / '+v.total+'</b></p><div class="tv-votes">'+Object.entries(Lottery.games).map(([g,n])=>'<div><span>'+(g==='bingo'?'🔴':'🎴')+'</span><b>'+n+'</b><div class="tv-name">'+v.counts[g]+'</div></div>').join('')+'</div>'}
+ else if(s.vote&&s.vote.result&&!s.drawn.length&&voteShownTv!==s.vote.seq+':done'){if(!voteUntil){voteUntil=Date.now()+10000;setTimeout(()=>{voteShownTv=s.vote.seq+':done';voteUntil=0;render()},10100)}const r=s.vote.result;key='vr'+s.vote.seq;html='<div class="tv-big">'+(r.game==='bingo'?'🔴':'🎴')+'</div><h1>¡Jugamos '+Lottery.games[r.game]+'!</h1><p>'+Object.entries(r.counts).map(([g,c])=>Lottery.games[g]+': '+c).join(' · ')+(r.tie?' · empate sorteado':'')+'</p>'}
  else if(q&&q.open){key='q'+q.seq+':'+q.answered;html='<div class="tv-big">🎁</div><h1>Rifa: '+safe(q.prize)+'</h1><p>Escriba en su celular un número del <b>1 al '+q.max+'</b></p><div class="tv-name">'+q.answered+' / '+q.total+'</div><p>jugadores ya enviaron su número</p>'}
  else if(q&&q.result&&(resultShown!==q.seq||Date.now()<resultUntil)){if(resultShown!==q.seq){resultShown=q.seq;resultUntil=Date.now()+15000;setTimeout(render,15100)}const r=q.result;key='r'+q.seq;
   html='<p>Número ganador</p><div class="tv-number">'+r.number+'</div>'+(r.winners.length?'<div class="tv-name">'+r.winners.map(w=>safe(w.name)).join(', ')+'</div><p>'+(r.winners.length>1?'se reparten':'gana')+' <b>'+safe(r.label)+(r.kind==='cash'?' · '+money(r.amount):'')+'</b></p>':'<h1>Nadie acertó</h1><p>'+safe(r.label)+' sigue pendiente</p>')}
- o.hidden=!html;if(key!==lastKey){lastKey=key;o.innerHTML=html;if(key[0]==='w'||(key[0]==='r'&&q.result.winners.length))confetti(key[0]==='w'?260:160)}
+ o.hidden=!html;if(key!==lastKey){lastKey=key;o.innerHTML=html;if(key[0]==='w'||key.startsWith('vr')||(key[0]==='r'&&q.result.winners.length))confetti(key[0]==='w'?260:160)}
 }
 function confetti(n){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;

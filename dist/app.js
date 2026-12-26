@@ -26,7 +26,7 @@ function render(){
  if(ended)stopAuto();
  if(state.winner)$('claimOverlay').hidden=true; // let the winner modal through
  if(state.winner&&(!lastWinner||lastWinner!==state.round)){lastWinner=state.round;if(ready)confetti(state.winner.isMe?220:90);modal('¡Tenemos ganador!','<div class="win-icon">🏆</div><div class="win">'+safe(state.winner.name)+'</div><p style="text-align:center">Completó el patrón de '+safe(Lottery.modes[state.mode].toLowerCase())+'.'+(lan&&state.winner.amount!=null?'<br>Gana el 1er lugar: <b>'+money(state.winner.amount)+'</b>':'')+'</p>'+(host?'<button class="primary" id="winNext">Jugar otra ronda</button>':'<button class="primary" id="winClose">Continuar</button>'));if($('winNext'))$('winNext').onclick=()=>{close();act({type:'reset'})};if($('winClose'))$('winClose').onclick=close}
- renderGuess();renderPrizes();renderClaim(won);renderHost();
+ renderGuess();renderPrizes();renderClaim(won);renderHost();renderVote();
  ready=true;
  if(holdsState()&&tvChannel)tvChannel.postMessage(tvPayload());
 }
@@ -258,3 +258,26 @@ function renderHost(){
 }
 // Open the raffle dialog with a given prize already chosen.
 function openRaffle(key){$('guessBtn').onclick();const sel=$('guessPrize');if(sel){sel.value=key}}
+
+// ---- Votación de juego: el anfitrión la abre antes de la ronda; cada jugador vota en su celular.
+const GAME_ICON={loteria:'🎴',bingo:'🔴'};
+let voteShown='';
+function votePhase(v){return !v?'':v.open?(state.me&&!v.myVote?'ask':'wait'):v.result?'result':''}
+const voteBars=v=>'<div class="vote-bars">'+Object.entries(Lottery.games).map(([g,n])=>{const c=v.result?v.result.counts[g]:v.counts[g],t=Math.max(1,v.voted||Object.values(v.counts).reduce((a,b)=>a+b,0));return '<div class="vote-bar'+(v.result&&v.result.game===g?' win':'')+'"><span>'+GAME_ICON[g]+' '+n+'</span><div><i style="width:'+(c/t*100)+'%"></i></div><b>'+c+'</b></div>'}).join('')+'</div>';
+function voteModal(v,phase){
+ if(phase==='ask'){modal('🗳 ¿Qué jugamos?','<p style="text-align:center">Vote por el juego de esta ronda:</p><div class="vote-choices">'+Object.entries(Lottery.games).map(([g,n])=>'<button class="vote-choice" data-vote="'+g+'"><span>'+GAME_ICON[g]+'</span>'+n+'</button>').join('')+'</div>');
+  $('modalBody').onclick=e=>{const b=e.target.closest('[data-vote]');if(b){$('modalBody').onclick=null;act({type:'vote',game:b.dataset.vote})}}}
+ else if(phase==='wait'){modal('🗳 ¿Qué jugamos?',(v.myVote?'<p style="text-align:center">Usted votó por <b>'+Lottery.games[v.myVote]+'</b>.</p>':'')+'<div id="voteLive">'+voteBars(v)+'</div><p style="text-align:center" id="voteCount">'+v.voted+' de '+v.total+' han votado</p>'+(state.isHost?'<button class="primary" id="voteClose">Cerrar votación</button><button class="secondary full" id="voteCancel">Cancelar votación</button>':'<p style="text-align:center"><small>Se cierra sola cuando voten todos.</small></p>'));
+  if($('voteClose'))$('voteClose').onclick=()=>act({type:'voteClose'});if($('voteCancel'))$('voteCancel').onclick=()=>{close();act({type:'voteCancel'})}}
+ else if(phase==='result'){const r=v.result;modal('🗳 Resultado','<div class="win-icon">'+GAME_ICON[r.game]+'</div><div class="win">¡Jugamos '+Lottery.games[r.game]+'!</div>'+(r.tie?'<p style="text-align:center">Hubo empate y se sorteó.</p>':'')+voteBars(v)+'<button class="primary" id="voteOk">¡A jugar!</button>');$('voteOk').onclick=close;if(ready)confetti(80)}
+}
+function renderVote(){
+ const v=state.vote,phase=votePhase(v),host=canHost(),before=!state.drawn.length,open=v&&v.open;
+ $('voteBtn').hidden=!(lan&&host&&before);$('voteBtn').textContent=open?'🗳 Votación abierta ('+v.voted+'/'+v.total+')':'🗳 Votar juego';
+ $('hvVote').hidden=!(lan&&before);$('hvVote').textContent=open?'🗳 Votación abierta: '+v.voted+' de '+v.total+' — ver':'🗳 Que voten: ¿Lotería o Bingo?';
+ if(phase==='wait'&&$('voteLive')){$('voteLive').innerHTML=voteBars(v);$('voteCount').textContent=v.voted+' de '+v.total+' han votado'}
+ const key=phase?v.seq+':'+phase:'';
+ if(key!==voteShown){const first=!ready;voteShown=key;if(phase&&!(first&&phase==='result'))voteModal(v,phase);else if(!phase&&$('voteLive'))close()}
+}
+const openVote=()=>{const v=state.vote;if(v&&v.open)return voteModal(v,votePhase(v));if(!state.players.length)return notify('Todavía no hay jugadores en la sala');act({type:'voteStart'})};
+$('voteBtn').onclick=openVote;$('hvVote').onclick=openVote;

@@ -109,3 +109,8 @@ body.host-mode .game{display:none}
 @media(max-width:1100px){.hv-grid{grid-template-columns:1fr 1fr}.hv-caller{grid-row:span 2}}
 @media(max-width:700px){.hv-grid{grid-template-columns:1fr}.hv-room{grid-template-columns:110px 1fr}.hv-room .room-qr{width:110px}.topline .host-toggle{font-size:11px;padding:6px 8px}}
 .ver{opacity:.6;font-size:11px}
+
+.vote-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.vote-choice{border:3px solid #e3d6b4;border-radius:16px;background:#fffdf6;padding:18px 8px;font:700 24px Georgia,serif;color:#173e35;display:flex;flex-direction:column;align-items:center;gap:6px}.vote-choice span{font-size:54px;line-height:1}.vote-choice:hover{border-color:#dca748;background:#fff6df}
+.vote-bars{display:grid;gap:8px;margin:12px 0}.vote-bar{display:grid;grid-template-columns:110px 1fr 30px;align-items:center;gap:8px;font-weight:700}.vote-bar div{height:16px;background:#efe7d4;border-radius:9px;overflow:hidden}.vote-bar i{display:block;height:100%;background:#dca748;transition:width .3s}.vote-bar.win i{background:#2e8b57}.vote-bar b{text-align:right}
+#hvVote{margin-top:12px;justify-content:center}#hvVote[hidden],#voteBtn[hidden]{display:none}
