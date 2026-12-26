@@ -1,0 +1,21 @@
+# Lotería Latina
+Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustraciones originales, 6 patrones, narrador del navegador y servidor LAN sin dependencias externas.
+
+## LAN
+1. Instale Node.js 18 o posterior.
+2. Extraiga el ZIP y abra una terminal en la carpeta.
+3. Ejecute `node server.cjs`.
+4. Conecte todos los dispositivos al mismo WiFi, abra la dirección LAN indicada en la terminal. El primero se convierte en anfitrión. Si el firewall bloquea el puerto TCP 8787, permita el acceso en la red privada.
+5. Mantenga el servidor abierto. La sala se guarda en `.loteria-sala.json`: si reinicia el servidor, se conservan el anfitrión, los jugadores y la ronda. Para empezar una sala nueva desde cero, borre ese archivo con el servidor detenido.
+
+Las voces dependen del dispositivo; para funcionamiento completamente offline, seleccione una voz local instalada. El servidor de desarrollo LAN es para redes de confianza, no para Internet.
+
+## Web
+Abra dist/index.html desde un servidor HTTP estático. La versión alojada sin servidor LAN funciona en modo individual. Para una APK Android será necesario integrar el servidor nativo y empaquetar los recursos web.
+
+## Edición ilustrada
+Las 54 ilustraciones originales se entregan como archivos WebP individuales en dist/art/. Cada carta tiene nombre y número independientes en HTML para garantizar su lectura. No requiere Internet para mostrar las ilustraciones.
+
+## Paquete LAN
+Para regenerar `dist/loteria-lan.zip` tras cambiar el código, ejecute desde la carpeta raíz:
+`node build-zip.cjs`

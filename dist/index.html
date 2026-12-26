@@ -1,0 +1,23 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#173e35"><title>Lotería Latina — Edición ilustrada</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="art.css"></head><body>
+<header><div class="brand"><div class="logo">✺</div><div><strong>LOTERÍA <span>LATINA</span></strong><small>¡Corre y se va!</small></div></div><div class="header-right"><span class="status" id="connection">● Modo local</span><button id="help" class="ghost" aria-label="Cómo jugar">?</button><button id="settings" class="ghost" aria-label="Configuración">⚙</button></div></header>
+<main>
+<div class="topline"><div><div class="eyebrow">LA FERIA EN CASA</div><h1>¡Que comience la lotería!</h1><p id="roundLabel">Ronda 1 · Cualquier línea</p></div><button class="secondary" id="roomBtn">👥 &nbsp; Sala y jugadores</button></div>
+<section class="game">
+<aside class="draw-panel"><div class="section-title"><div><small>EL CANTOR</small><h2>La carta</h2></div><span id="count" class="count">0 / 54</span></div>
+<div id="current" class="current empty"><div class="card-back"><div class="ornament">✺</div><b>LOTERÍA</b><span>LATINA</span><small>BUENA SUERTE</small></div></div>
+<div class="rhyme" id="rhyme">Saque la primera carta para iniciar la ronda.</div>
+<div class="draw-actions"><button class="primary" id="drawBtn">Sacar carta <span>✦</span></button><button class="square" id="repeatBtn" title="Repetir narración" aria-label="Repetir narración">🔊</button></div>
+<div class="auto-row"><button id="autoBtn" class="secondary">▶ Auto</button><label for="interval">Cada</label><select id="interval"><option value="5">5 s</option><option value="8" selected>8 s</option><option value="12">12 s</option><option value="20">20 s</option></select></div>
+<div class="progress"><div id="progress"></div></div><p class="remaining" id="remaining">54 cartas por salir</p>
+</aside>
+<section class="board-panel"><div class="section-title"><div><small>SU TABLERO</small><h2 id="playerTitle">Mi cartón</h2></div><div class="mark-count"><b id="marked">0</b> / 16 marcadas</div></div>
+<div class="board-toolbar"><div class="mode"><label for="mode">Victoria</label><select id="mode"></select></div><button class="subtle" id="shuffle">⟳ Cambiar cartón</button></div>
+<div class="board" id="board"></div>
+<div class="board-footer"><div><b id="hintTitle">Marque las cartas que salgan</b><small id="hint">Complete el patrón para ganar.</small></div><button class="claim" id="claim">¡LOTERÍA!</button></div>
+</section>
+<aside class="side-panel"><div class="section-title"><div><small>LA BARAJA</small><h2>Cartas cantadas</h2></div><button id="historyBtn" class="subtle">Ver cantadas</button></div><div id="history" class="history"></div><button class="secondary full deck-btn" id="deckBtn">Ver baraja de 54 cartas</button><div class="divider"></div><div class="section-title"><div><small>EN LA MESA</small><h2>Jugadores</h2></div><button id="playersBtn" class="subtle">Gestionar</button></div><div id="players"></div><button id="newRound" class="secondary full">⟳ Nueva ronda</button></aside>
+</section>
+<footer><span>Hecho para jugar en familia.</span><button id="lanBtn" class="subtle">Jugar en red local (LAN)</button></footer>
+</main><div id="toast" role="status" aria-live="polite"></div>
+<dialog id="modal"><div class="modal-head"><h2 id="modalTitle"></h2><button class="ghost close" aria-label="Cerrar">✕</button></div><div id="modalBody"></div></dialog>
+<script src="deck.js"></script><script src="engine.js"></script><script src="app.js"></script></body></html>
