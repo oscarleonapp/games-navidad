@@ -1,5 +1,5 @@
 # OSCARLEON Games
-Incluye cuatro juegos: **Lotería** (54 cartas ilustradas, cartón 4×4), **Bingo** (75 bolas B-I-N-G-O, cartón 5×5 con casilla libre), **Basta** (palabras por letra) y **Parchís** (por equipos de color). El anfitrión elige el juego antes de empezar cada ronda; salas, premios, rifas, pantalla TV y el botón de "gana quien presione primero" funcionan igual en ambos.
+Incluye seis juegos: **Lotería** (54 cartas ilustradas, cartón 4×4), **Bingo** (75 bolas B-I-N-G-O, cartón 5×5 con casilla libre), **Basta** (palabras por letra), **Parchís** (por equipos de color), **¡Última!** (cartas de colores) y **21** (con fichas). El anfitrión elige el juego antes de empezar cada ronda; salas, premios, rifas, pantalla TV y el botón de "gana quien presione primero" funcionan igual en ambos.
 
 Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustraciones originales, 6 patrones, narrador del navegador y servidor LAN sin dependencias externas.
 
@@ -50,6 +50,12 @@ El anfitrión saca una **letra** y cada jugador escribe en su celular una palabr
 
 ## Parchís
 Al pulsar **Empezar partida**, los jugadores se reparten al azar en equipos de color (2 a 4 equipos). En cada turno le toca a un miembro del equipo, rotando: toca **🎲 Tirar dado** y luego la ficha resaltada. Reglas clásicas simplificadas: se sale de casa con 5; comer una ficha da +20 y llegar a la meta +10; un 6 repite tiro y tres 6 seguidos regresan la última ficha movida a casa; las casillas marcadas son seguras; la meta necesita el número exacto. Cada turno dura 45 s; si nadie juega, la laptop juega ese turno. El primer equipo con las 4 fichas en la meta gana el 1er lugar de la bolsa (se reparte entre sus miembros).
+
+## ¡Última!
+Juego de cartas propio con la mecánica tradicional de soltar cartas (como el Ocho Loco). Cada jugador recibe 7 cartas de 4 colores (números 0-9, **Salta**, **Reversa**, **+2**) y comodines (**cambia color** y **+4**). En su turno se juega una carta del mismo color o número; si no tiene, roba una y puede jugarla o pasar. Quien queda con una carta debe tocar **¡ÚLTIMA!**; si otro lo **atrapa** antes, roba 2. Gana quien se queda sin cartas (1er lugar de la bolsa). Con más de 10 jugadores se usan dos mazos. Turnos de 45 s.
+
+## 21 (con fichas)
+Cada jugador **compra fichas** (Q1 = 1 ficha, entregando el efectivo al anfitrión) y apuesta en cada mano entre el mínimo y el máximo (Q1–Q5 por defecto, configurable). La laptop es la banca: reparte, la banca pide hasta 17 y paga 1 a 1; **blackjack** paga 3 a 2 (redondeado hacia abajo); se puede **doblar** con las dos primeras cartas. Al terminar, la tabla de **Liquidación** del panel dice quién cobra y quién paga en efectivo. El 21 no usa la bolsa de premios.
 
 ## Modo Bebedor 🍺
 El anfitrión lo activa en el panel y **cada jugador decide en su celular si se anota**; nadie está obligado y siempre puede decir «Paso» (agua o refresco también cuentan). Antes de cada ronda todos votan (30 s) quién toma:

@@ -12,7 +12,7 @@ function makePatterns(n){const R=[...Array(n).keys()],rows=R.map(i=>R.map(j=>i*n
 // Two games share everything (rooms, prizes, raffles, first-press claim); only the pool and the board differ.
 // Bingo: 75 balls, 5×5 card with column B 1-15, I 16-30, N 31-45, G 46-60, O 61-75 and a free centre (0).
 const bingoCard=()=>{const b=Array(25);for(let c=0;c<5;c++){const nums=shuffle(Array.from({length:15},(_,i)=>c*15+i+1)).slice(0,5).sort((x,y)=>x-y);for(let r=0;r<5;r++)b[r*5+c]=nums[r]}b[12]=0;return b};
-const GAMES={loteria:{size:4,pool:ids,board:()=>shuffle(ids).slice(0,16),word:'¡LOTERÍA!'},bingo:{size:5,pool:Array.from({length:75},(_,i)=>i+1),board:bingoCard,word:'¡BINGO!'},basta:{size:0,pool:'ABCDEFGHIJLMNOPRSTUV'.split(''),board:()=>[],word:'¡BASTA!'},parchis:{size:0,pool:[],board:()=>[],word:'¡PARCHÍS!'}};
+const GAMES={loteria:{size:4,pool:ids,board:()=>shuffle(ids).slice(0,16),word:'¡LOTERÍA!'},bingo:{size:5,pool:Array.from({length:75},(_,i)=>i+1),board:bingoCard,word:'¡BINGO!'},basta:{size:0,pool:'ABCDEFGHIJLMNOPRSTUV'.split(''),board:()=>[],word:'¡BASTA!'},parchis:{size:0,pool:[],board:()=>[],word:'¡PARCHÍS!'},ultima:{size:0,pool:[],board:()=>[],word:'¡ÚLTIMA!'},b21:{size:0,pool:[],board:()=>[],word:'¡21!'}};
 const patternSets={loteria:makePatterns(4),bingo:makePatterns(5)};
 const patternsFor=game=>patternSets[game]||patternSets.loteria;
 const patterns=patternSets.loteria;
@@ -46,18 +46,18 @@ function award(s,pz,winners){
  s.history.push({round:s.round,label:pz.label,kind:pz.kind,amount:pz.amount,winners:winners.map(w=>w.name)});if(s.history.length>60)s.history.shift();
 }
 // Cards/balls still missing (not yet drawn) for this player's closest winning pattern. The bingo free cell (0) always counts.
-function away(s,p){if(s.game==='basta'||s.game==='parchis')return 99;const d=new Set(s.drawn);d.add(0);return Math.min(...patternsFor(s.game)[s.mode].map(pt=>pt.filter(i=>!d.has(p.board[i])).length))}
+function away(s,p){if(['basta','parchis','ultima','b21'].includes(s.game))return 99;const d=new Set(s.drawn);d.add(0);return Math.min(...patternsFor(s.game)[s.mode].map(pt=>pt.filter(i=>!d.has(p.board[i])).length))}
 
 // Fill in fields added after a room was saved to disk by an older version.
 function migrate(s){
- s.game=GAMES[s.game]?s.game:'loteria';if(!s.basta)resetBasta(s);if(!s.parchis)resetParchis(s);if(!s.drink)resetDrink(s);if(s.prizes)s.prizes.forEach(z=>{if(z.key==='first')z.label=cashLabels.first});
+ s.game=GAMES[s.game]?s.game:'loteria';if(!s.basta)resetBasta(s);if(!s.parchis)resetParchis(s);if(!s.drink)resetDrink(s);if(!s.ultima)resetUltima(s);if(!s.b21)resetB21(s);if(s.prizes)s.prizes.forEach(z=>{if(z.key==='first')z.label=cashLabels.first});
  s.config=s.config||{feeCents:100,currency:'Q',split:{first:90,second:7,third:3}};s.config.feeCents=Math.max(100,Math.round(s.config.feeCents/100)*100);
  s.carry=s.carry||{first:0,second:0,third:0,items:[]};s.itemSeq=s.itemSeq||0;s.history=s.history||[];if(s.potPlayers===undefined)s.potPlayers=s.drawn.length?s.players.length:null;
  s.players.forEach(p=>{p.prizes=p.prizes||0;p.earned=p.earned||0});
  if(!s.prizes)newPrizes(s);if(s.guess&&s.guess.open&&!s.guess.prize)s.guess=null;
  return s;
 }
-function setGame(s,game){s.game=game;resetBasta(s);resetParchis(s);s.remaining=shuffle(GAMES[game].pool);s.players.forEach(p=>{p.board=GAMES[game].board();p.marks=[]})}
+function setGame(s,game){s.game=game;resetBasta(s);resetParchis(s);resetUltima(s);resetB21(s);s.remaining=shuffle(GAMES[game].pool);s.players.forEach(p=>{p.board=GAMES[game].board();p.marks=[]})}
 // Game vote: most votes wins; a tie is broken at random (CSPRNG) among the tied games.
 function closeVote(s){
  const v=s.vote,counts=Object.fromEntries(Object.keys(GAMES).map(g=>[g,0]));Object.values(v.votes).forEach(g=>counts[g]++);
@@ -158,16 +158,89 @@ function pRoll(s,who){
 // Host's device plays a turn when the team takes too long (keeps the game moving).
 function pAuto(s){const P=s.parchis,c=pTeam(s);if(P.phase==='roll')return pRoll(s,pMember(s));const steps=P.phase==='bonus'?P.bonus:P.die,mv=pMoves(s,c,steps,P.phase==='bonus').sort((a,b)=>b.p-a.p);if(!mv.length){P.bonus=0;return pAfter(s)}pApply(s,mv[0].i,steps,P.phase==='bonus')}
 
+// ---- ¡ÚLTIMA! Juego de cartas propio con mecánica tradicional de "soltar cartas" (estilo Ocho Loco):
+// 4 colores, números 0-9, especiales Salta/Reversa/+2 y comodines (cambia color / +4). Se juega color o número
+// iguales; quien queda con 1 carta debe decir «¡Última!» o cualquiera puede atraparlo (+2 cartas).
+const UCOL=['rojo','azul','verde','amarillo'];
+function ultimaDeck(decks){const d=[];let n=0;for(let k=0;k<decks;k++){for(const c of UCOL){d.push({id:++n,c,v:'0'});for(let x=1;x<=9;x++)for(let t=0;t<2;t++)d.push({id:++n,c,v:String(x)});for(const v of ['salta','reversa','+2'])for(let t=0;t<2;t++)d.push({id:++n,c,v})}for(let t=0;t<4;t++){d.push({id:++n,c:'negro',v:'comodin'});d.push({id:++n,c:'negro',v:'+4'})}}return shuffle(d)}
+function resetUltima(s){s.ultima={phase:'idle',hands:{},pile:[],deck:[],order:[],turn:0,dir:1,color:null,drew:null,pending:{},log:[],turnAt:0}}
+const uTop=U=>U.pile[U.pile.length-1],uCur=s=>s.ultima.order[s.ultima.turn];
+const uCan=(U,card)=>card.c==='negro'||card.c===U.color||card.v===uTop(U).v;
+const uName=(s,id)=>(s.players.find(p=>p.id===id)||{}).name||'?';
+function uLog(s,t){const L=s.ultima.log;L.push(t);if(L.length>8)L.shift()}
+function uDraw(s,pid,n){const U=s.ultima;for(let i=0;i<n;i++){if(!U.deck.length&&U.pile.length>1){const top=U.pile.pop();U.deck=shuffle(U.pile.map(c=>c.c==='negro'?{...c}:c));U.pile=[top]}if(!U.deck.length)break;U.hands[pid].push(U.deck.pop())}}
+function uStep(s,k){const U=s.ultima,n=U.order.length;U.turn=((U.turn+U.dir*k)%n+n)%n;U.drew=null;U.turnAt=Date.now()}
+function uStart(s){
+ const U=s.ultima,ids=shuffle(s.players.map(p=>p.id));U.deck=ultimaDeck(ids.length>10?2:1);U.order=ids;U.hands=Object.fromEntries(ids.map(id=>[id,[]]));
+ ids.forEach(id=>uDraw(s,id,7));let top=U.deck.pop();while(top.c==='negro'){U.deck.unshift(top);top=U.deck.pop()}
+ Object.assign(U,{pile:[top],color:top.c,turn:0,dir:1,drew:null,pending:{},phase:'play',turnAt:Date.now(),log:['Empieza '+uName(s,ids[0])]});
+}
+function uFinish(s,pid){
+ const U=s.ultima;U.phase='done';const p=s.players.find(x=>x.id===pid);if(!p)return;
+ const most=U.order.filter(x=>x!==pid).sort((a,b)=>U.hands[b].length-U.hands[a].length)[0];drinkOnWin(s,[pid],most?[most]:[],p.name+' se quedó sin cartas');
+ s.winner={id:p.id,name:p.name};p.wins++;award(s,s.prizes.find(x=>x.key==='first'),[p]);
+}
+function uPlay(s,pid,cardId,color){
+ const U=s.ultima,h=U.hands[pid],i=h.findIndex(c=>c.id===cardId);if(i<0)throw Error('Esa carta no está en su mano');const card=h[i];
+ if(U.drew&&card.id!==U.drew)throw Error('Después de robar solo puede jugar la carta que robó');
+ if(!uCan(U,card))throw Error('Debe jugar el mismo color o el mismo número');if(card.c==='negro'&&!UCOL.includes(color))throw Error('Elija un color');
+ h.splice(i,1);U.pile.push(card);U.color=card.c==='negro'?color:card.c;U.pending={};
+ uLog(s,uName(s,pid)+' jugó '+(card.c==='negro'?card.v+' → '+color:card.v+' '+card.c));
+ if(!h.length)return uFinish(s,pid);if(h.length===1)U.pending[pid]=true;
+ const n=U.order.length,next=()=>U.order[((U.turn+U.dir)%n+n)%n];
+ if(card.v==='reversa'){if(n===2)return uStep(s,2);U.dir*=-1;return uStep(s,1)}
+ if(card.v==='salta')return uStep(s,2);
+ if(card.v==='+2'||card.v==='+4'){const v=next(),k=card.v==='+2'?2:4;uDraw(s,v,k);uLog(s,uName(s,v)+' roba '+k);if(drinkRule(s)==='hit')drinkEvent(s,[v],'Le tocó robar '+k);return uStep(s,2)}
+ uStep(s,1);
+}
+function uAuto(s){
+ const U=s.ultima,pid=uCur(s),h=U.hands[pid],best=c=>{const cnt={};h.forEach(x=>{if(x.c!=='negro')cnt[x.c]=(cnt[x.c]||0)+1});return Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||UCOL[0]};
+ const play=U.drew?h.filter(c=>c.id===U.drew&&uCan(U,c)):h.filter(c=>uCan(U,c)).sort((a,b)=>(a.c==='negro')-(b.c==='negro'));
+ if(play.length){delete U.pending[pid];return uPlay(s,pid,play[0].id,best())}
+ if(U.drew)return uStep(s,1);
+ uDraw(s,pid,1);const got=h[h.length-1];U.drew=got.id;if(uCan(U,got)){delete U.pending[pid];return uPlay(s,pid,got.id,best())}uStep(s,1);
+}
+
+// ---- 21 (Blackjack) con fichas: cada jugador compra fichas (Q1 = 1 ficha); la laptop es la banca automática.
+// Apuestas enteras entre min y max; la banca pide hasta 17; blackjack paga 3:2 (redondeado hacia abajo).
+const B21_RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],B21_SUITS=['♠','♥','♦','♣'];
+const b21Shoe=()=>{const d=[];for(let k=0;k<4;k++)for(const su of B21_SUITS)for(const r of B21_RANKS)d.push(r+su);return shuffle(d)};
+const bVal=cards=>{let t=0,a=0;for(const c of cards){const r=c.slice(0,-1);if(r==='A'){a++;t+=11}else t+=['J','Q','K'].includes(r)?10:+r}while(t>21&&a){t-=10;a--}return t};
+const bBJ=cards=>cards.length===2&&bVal(cards)===21;
+function resetB21(s){const o=s.b21||{};s.b21={phase:'bet',chips:o.chips||{},bought:o.bought||{},min:o.min||1,max:o.max||5,shoe:o.shoe&&o.shoe.length>60?o.shoe:b21Shoe(),bets:{},hands:{},done:{},dealer:[],order:[],turn:0,results:null,turnAt:0,hand:o.hand||0,log:[]}}
+const bCur=s=>s.b21.order[s.b21.turn];
+function bCard(s){const B=s.b21;if(B.shoe.length<20)B.shoe=b21Shoe();return B.shoe.pop()}
+function bNext(s){const B=s.b21;B.turn++;while(B.turn<B.order.length&&B.done[B.order[B.turn]])B.turn++;B.turnAt=Date.now();if(B.turn>=B.order.length)bDealer(s)}
+function bDealer(s){
+ const B=s.b21;B.phase='settle';const live=B.order.some(id=>bVal(B.hands[id])<=21&&!bBJ(B.hands[id]));
+ if(live)while(bVal(B.dealer)<17)B.dealer.push(bCard(s));
+ const d=bVal(B.dealer),dbj=bBJ(B.dealer);B.results={};
+ for(const id of B.order){const h=B.hands[id],p=bVal(h),bet=B.bets[id],bj=bBJ(h);let res,delta;
+  if(p>21){res='Se pasó';delta=-bet}else if(bj&&!dbj){res='¡Blackjack!';delta=Math.floor(bet*1.5)}else if(dbj&&!bj){res='Blackjack de la banca';delta=-bet}
+  else if(d>21||p>d){res='Gana';delta=bet}else if(p===d){res='Empate';delta=0}else{res='Pierde';delta=-bet}
+  B.chips[id]+=bet+delta;B.results[id]={res,delta}}
+ const ids=B.order,r=drinkRule(s);
+ if(r==='hit')drinkEvent(s,ids.filter(id=>bVal(B.hands[id])>21),'Se pasó de 21');
+ else if(r==='miss')drinkEvent(s,ids.filter(id=>B.results[id].delta<0),'Perdió contra la banca');
+ else if(r==='winner'&&ids.length){const mx=Math.max(...ids.map(id=>B.results[id].delta)),mn=Math.min(...ids.map(id=>B.results[id].delta));drinkEvent(s,ids.filter(id=>B.results[id].delta===mx||B.results[id].delta===mn),'Brindis: el que más ganó y el que más perdió')}
+}
+function bDeal(s){
+ // Last hand's bet repeats by default, but only if the player still has the chips for it.
+ const B=s.b21;for(const k in B.bets)if(B.bets[k]>(B.chips[k]||0)||!s.players.some(p=>p.id===k))delete B.bets[k];const ids=s.players.map(p=>p.id).filter(id=>B.bets[id]);if(!ids.length)throw Error('Nadie ha apostado todavía');
+ ids.forEach(id=>{B.chips[id]-=B.bets[id]});B.order=shuffle(ids);B.hands=Object.fromEntries(ids.map(id=>[id,[bCard(s),bCard(s)]]));B.dealer=[bCard(s),bCard(s)];
+ B.done=Object.fromEntries(ids.map(id=>[id,bBJ(B.hands[id])]));B.phase='play';B.turn=-1;B.hand++;B.results=null;bNext(s);
+}
+
 function create(id,name='Anfitrión',game='loteria'){game=GAMES[game]?game:'loteria';const s={game,host:id,players:[makePlayer(id,name,game)],drawn:[],remaining:shuffle(GAMES[game].pool),round:1,mode:'line',winner:null,revision:0,guess:null};return migrate(s)}
 
 function update(s,id,a){
 let p=s.players.find(p=>p.id===id),host=s.host===id;
 // Finished games accept nothing but joining/renaming or the host undoing it; a pause freezes the game itself.
 if(s.finished&&!['join','name','unfinish'].includes(a.type))throw Error('El juego terminó');
-if(s.paused&&['draw','claim','guess','vote','guessStart','guessReveal','voteStart','voteClose','basta','bastaAnswer','bastaVote','bastaClose','bastaScore','bastaEnd','parchisRoll','parchisMove','parchisAuto','drinkVote','drinkVoteStart','drinkVoteClose'].includes(a.type))throw Error('El juego está en pausa');
+if(s.paused&&['draw','claim','guess','vote','guessStart','guessReveal','voteStart','voteClose','basta','bastaAnswer','bastaVote','bastaClose','bastaScore','bastaEnd','parchisRoll','parchisMove','parchisAuto','drinkVote','drinkVoteStart','drinkVoteClose','ultimaPlay','ultimaDraw','ultimaPass','ultimaCatch','ultimaAuto','b21Bet','b21Hit','b21Stand','b21Double','b21Auto','b21Next'].includes(a.type))throw Error('El juego está en pausa');
 if(a.type==='join'){if(!p){if(s.players.length>=30)throw Error('Sala llena');s.players.push(makePlayer(id,String(a.name||'Jugador'),s.game))}}
 else if(!p&&!host)throw Error('Debe entrar a la sala');
-else if(!p&&['name','mark','claim','guess','vote','reshuffle','basta','bastaAnswer','bastaVote','parchisRoll','parchisMove','drinkOpt','drinkVote'].includes(a.type))throw Error('El anfitrión no está jugando en esta ronda');
+else if(!p&&['name','mark','claim','guess','vote','reshuffle','basta','bastaAnswer','bastaVote','parchisRoll','parchisMove','drinkOpt','drinkVote','ultimaPlay','ultimaDraw','ultimaPass','ultimaSay','ultimaCatch','b21Buy','b21Bet','b21Hit','b21Stand','b21Double'].includes(a.type))throw Error('El anfitrión no está jugando en esta ronda');
 else if(a.type==='name')p.name=String(a.name||'Jugador').trim().slice(0,25)||'Jugador';
 else if(a.type==='mark'){if(!p.board.includes(a.card)||!s.drawn.includes(a.card))throw Error('Esa carta todavía no ha salido');p.marks=p.marks.includes(a.card)?p.marks.filter(x=>x!==a.card):[...p.marks,a.card]}
 else if(a.type==='bastaAnswer'||a.type==='basta'){
@@ -186,12 +259,33 @@ else if(a.type==='parchisRoll'||a.type==='parchisMove'){
  if(pMember(s)!==p.id)throw Error('No es su turno');
  if(a.type==='parchisRoll'){if(P.phase!=='roll')throw Error('Primero mueva una ficha');pRoll(s,p.id)}
  else{if(P.phase==='roll')throw Error('Primero tire el dado');pApply(s,Number(a.piece),P.phase==='bonus'?P.bonus:P.die,P.phase==='bonus')}}
-else if(a.type==='claim'){if(s.game==='parchis')throw Error('En Parchís gana el primer equipo con las 4 fichas en la meta');if(s.game==='basta')throw Error('En Basta se presiona ¡BASTA! al llenar todas las categorías');if(s.winner)throw Error(s.winner.name+' presionó '+GAMES[s.game].word+' primero');if(away(s,p)>0)throw Error('Aún no ha completado el patrón');s.winner={id:p.id,name:p.name};p.wins++;award(s,s.prizes.find(x=>x.key==='first'),[p]);{const far=s.players.filter(x=>x!==p).sort((a,b)=>away(s,b)-away(s,a))[0];drinkOnWin(s,[p.id],far?[far.id]:[],p.name+' cantó '+GAMES[s.game].word)}}
+else if(a.type.startsWith('ultima')&&a.type!=='ultimaAuto'){
+ const U=s.ultima;if(s.game!=='ultima'||U.phase!=='play')throw Error('No hay una partida de ¡Última! en curso');
+ if(a.type==='ultimaSay'){if(!U.pending[p.id])throw Error('Todavía no le queda una carta');delete U.pending[p.id];uLog(s,p.name+' dijo ¡Última!')}
+ else if(a.type==='ultimaCatch'){const t=s.players[Number(a.ref)];if(!t||t.id===p.id||!U.pending[t.id])throw Error('Ya no se le puede atrapar');delete U.pending[t.id];uDraw(s,t.id,2);uLog(s,p.name+' atrapó a '+t.name+' sin decir ¡Última! (+2)');if(drinkRule(s)==='miss')drinkEvent(s,[t.id],'Lo atraparon sin decir ¡Última!')}
+ else{if(uCur(s)!==p.id)throw Error('No es su turno');
+  if(a.type==='ultimaPlay')uPlay(s,p.id,Number(a.card),a.color);
+  else if(a.type==='ultimaDraw'){if(U.drew)throw Error('Ya robó una carta: juéguela o pase');U.pending={};uDraw(s,p.id,1);const got=U.hands[p.id].at(-1);U.drew=got.id;uLog(s,p.name+' robó una carta');if(!uCan(U,got))uStep(s,1)}
+  else if(a.type==='ultimaPass'){if(!U.drew)throw Error('Primero robe una carta');uStep(s,1)}}}
+else if(a.type==='b21Buy'){const n=Number(a.amount);if(!Number.isInteger(n)||n<1||n>100)throw Error('Compre entre Q1 y Q100 en fichas');const B=s.b21;B.chips[p.id]=(B.chips[p.id]||0)+n;B.bought[p.id]=(B.bought[p.id]||0)+n}
+else if(a.type==='b21Bet'){const B=s.b21,n=Number(a.amount);if(s.game!=='b21'||B.phase!=='bet')throw Error('Ahora no se puede apostar');if(!Number.isInteger(n)||n<0||(n&&(n<B.min||n>B.max)))throw Error('Apueste entre Q'+B.min+' y Q'+B.max);if(n>(B.chips[p.id]||0))throw Error('No tiene fichas suficientes: compre más');if(n)B.bets[p.id]=n;else delete B.bets[p.id]}
+else if(a.type==='b21Hit'||a.type==='b21Stand'||a.type==='b21Double'){
+ const B=s.b21;if(s.game!=='b21'||B.phase!=='play')throw Error('No es momento de jugar');if(bCur(s)!==p.id)throw Error('No es su turno');const h=B.hands[p.id];
+ if(a.type==='b21Stand'){B.done[p.id]=true;return bNext(s),s.revision++,s}
+ if(a.type==='b21Double'){if(h.length!==2)throw Error('Solo se dobla con las dos primeras cartas');if((B.chips[p.id]||0)<B.bets[p.id])throw Error('No tiene fichas para doblar');B.chips[p.id]-=B.bets[p.id];B.bets[p.id]*=2;h.push(bCard(s));B.done[p.id]=true;bNext(s)}
+ else{h.push(bCard(s));if(bVal(h)>=21){B.done[p.id]=true;bNext(s)}}}
+else if(a.type==='claim'){if(['ultima','b21'].includes(s.game))throw Error('En este juego no se canta');if(s.game==='parchis')throw Error('En Parchís gana el primer equipo con las 4 fichas en la meta');if(s.game==='basta')throw Error('En Basta se presiona ¡BASTA! al llenar todas las categorías');if(s.winner)throw Error(s.winner.name+' presionó '+GAMES[s.game].word+' primero');if(away(s,p)>0)throw Error('Aún no ha completado el patrón');s.winner={id:p.id,name:p.name};p.wins++;award(s,s.prizes.find(x=>x.key==='first'),[p]);{const far=s.players.filter(x=>x!==p).sort((a,b)=>away(s,b)-away(s,a))[0];drinkOnWin(s,[p.id],far?[far.id]:[],p.name+' cantó '+GAMES[s.game].word)}}
 else if(a.type==='guess'){const q=s.guess,n=Number(a.number);if(!q||!q.open)throw Error('No hay una rifa abierta');if(q.answers[p.id]!=null)throw Error('Ya envió su número');if(!Number.isInteger(n)||n<1||n>q.max)throw Error('Escriba un número entero del 1 al '+q.max);q.answers[p.id]=n}
 else if(a.type==='vote'){const v=s.vote;if(!v||!v.open)throw Error('No hay una votación abierta');if(!GAMES[a.game])throw Error('Juego desconocido');v.votes[p.id]=a.game;if(s.players.every(x=>v.votes[x.id]))closeVote(s)}
 else if(a.type==='reshuffle'){if(s.drawn.length)throw Error('La ronda ya comenzó');p.board=GAMES[s.game].board();p.marks=[]}
 else if(!host)throw Error('Solo el anfitrión puede hacerlo');
 else if(a.type==='draw'&&s.drink&&s.drink.on&&s.drink.ruleRound!==s.round&&!s.drawn.length)throw Error('Primero voten la regla de tragos (Modo Bebedor)');
+else if(a.type==='draw'&&s.game==='ultima'){if(s.drawn.length||s.ultima.phase!=='idle')throw Error('La partida ya empezó');if(s.vote&&s.vote.open)throw Error('Cierre la votación antes de empezar');if(s.players.length<2)throw Error('¡Última! necesita al menos 2 jugadores');s.potPlayers=s.players.length;uStart(s);s.drawn.push(0)}
+else if(a.type==='ultimaAuto'){if(s.game!=='ultima'||s.ultima.phase!=='play')throw Error('No hay turno que jugar');uAuto(s)}
+else if(a.type==='draw'&&s.game==='b21'){if(s.b21.phase!=='bet')throw Error('Termine la mano actual primero');bDeal(s);s.drawn.push(s.b21.hand)}
+else if(a.type==='b21Auto'){const B=s.b21;if(s.game!=='b21'||B.phase!=='play')throw Error('No hay turno que jugar');B.done[bCur(s)]=true;bNext(s)}
+else if(a.type==='b21Next'){const B=s.b21;if(B.phase!=='settle')throw Error('La mano no ha terminado');Object.assign(B,{phase:'bet',hands:{},dealer:[],order:[],done:{},results:null,turn:0})}
+else if(a.type==='b21Config'){const B=s.b21,mn=Number(a.min),mx=Number(a.max);if(B.phase!=='bet')throw Error('Cambie los límites entre manos');if(!Number.isInteger(mn)||!Number.isInteger(mx)||mn<1||mx<mn||mx>100)throw Error('Límites inválidos');B.min=mn;B.max=mx;for(const k in B.bets)if(B.bets[k]<mn||B.bets[k]>mx)delete B.bets[k]}
 else if(a.type==='draw'&&s.game==='parchis'){
  if(s.drawn.length||s.parchis.phase!=='idle')throw Error('La partida ya empezó');if(s.vote&&s.vote.open)throw Error('Cierre la votación antes de empezar');if(s.players.length<2)throw Error('Parchís necesita al menos 2 jugadores');
  s.potPlayers=s.players.length;const ids=shuffle(s.players.map(x=>x.id)),n=Math.min(4,ids.length),order=n===2?['amarillo','rojo']:PCOLORS.slice(0,n),teams=Object.fromEntries(order.map(c=>[c,[]]));ids.forEach((id,i)=>teams[order[i%n]].push(id));
@@ -237,7 +331,7 @@ else if(a.type==='mode'){if(s.drawn.length||!patterns[a.mode])throw Error('Cambi
 else if(a.type==='reset'){
  // Unwon prizes roll over: cash adds to the same place next round, items are raffled again.
  for(const pz of s.prizes)if(!pz.winners){if(pz.kind==='cash')s.carry[pz.key]+=amountOf(s,pz);else s.carry.items.push(pz.label)}
- s.vote=null;if(s.basta)resetBasta(s);resetParchis(s);if(s.drink)s.drink.vote=null;s.round++;s.drawn=[];s.remaining=shuffle(GAMES[s.game].pool);s.winner=null;s.guess=null;s.potPlayers=null;s.players.forEach(p=>{p.board=GAMES[s.game].board();p.marks=[]});newPrizes(s)}
+ s.vote=null;if(s.basta)resetBasta(s);resetParchis(s);resetUltima(s);resetB21(s);if(s.drink)s.drink.vote=null;s.round++;s.drawn=[];s.remaining=shuffle(GAMES[s.game].pool);s.winner=null;s.guess=null;s.potPlayers=null;s.players.forEach(p=>{p.board=GAMES[s.game].board();p.marks=[]});newPrizes(s)}
 else if(a.type==='config'){
  if(s.potPlayers!=null)throw Error('La bolsa ya está cerrada: cambie la cuota antes de sacar la primera carta');
  const fee=Number(a.fee)*100,sp={first:Number(a.first),second:Number(a.second),third:Number(a.third)};
@@ -283,7 +377,16 @@ const P=s.parchis,pv=s.game==='parchis'&&P&&{phase:P.phase,order:[...P.order],tu
 const D=s.drink,dv=D&&{on:D.on,rule:drinkRule(s),ruleName:drinkRule(s)?DRINK_RULES[drinkRule(s)]:null,needsRule:D.on&&D.ruleRound!==s.round,myOpt:!!D.opt[id],opted:s.players.filter(p=>D.opt[p.id]).length,myCount:D.count[id]||0,
  vote:D.vote&&{seq:D.vote.seq,open:D.vote.open,left:D.vote.open?Math.max(0,D.vote.endsAt-now):0,voted:Object.keys(D.vote.votes).length,total:s.players.length,myVote:D.vote.votes[id]||null,counts:Object.fromEntries(Object.keys(DRINK_RULES).map(r=>[r,Object.values(D.vote.votes).filter(x=>x===r).length])),result:D.vote.result},
  events:D.events.slice(-5).map(ev=>({seq:ev.seq,names:ev.names,reason:ev.reason,me:ev.ids.includes(id)}))};
-return {parchis:pv||null,drink:dv||null,basta:bv||null,finished:fin,paused:s.paused&&{msg:s.paused.msg,elapsed:Date.now()-s.paused.since},hostPlays:s.players.some(p=>p.id===s.host),game:s.game,total:GAMES[s.game].pool.length,word:GAMES[s.game].word,round:s.round,mode:s.mode,drawn:[...s.drawn],remainingCount:s.remaining.length,revision:s.revision,isHost,
+const U=s.ultima,uv=s.game==='ultima'&&U&&{phase:U.phase,top:U.pile.length?uTop(U):null,color:U.color,dir:U.dir,deck:U.deck.length,log:[...U.log],
+ myHand:me&&U.hands[id]?[...U.hands[id]].sort((a,b)=>(UCOL.indexOf(a.c)-UCOL.indexOf(b.c))||String(a.v).localeCompare(String(b.v))):null,
+ myTurn:U.phase==='play'&&uCur(s)===id,turnName:U.phase==='play'?uName(s,uCur(s)):null,drew:uCur(s)===id?U.drew:null,turnLeft:Math.max(0,45000-(now-U.turnAt)),
+ playable:U.phase==='play'&&uCur(s)===id?(U.hands[id]||[]).filter(c=>uCan(U,c)&&(!U.drew||c.id===U.drew)).map(c=>c.id):[],
+ seats:U.order.map(pid=>{const pi=s.players.findIndex(x=>x.id===pid);return {ref:pi,name:uName(s,pid),count:(U.hands[pid]||[]).length,turn:U.phase==='play'&&uCur(s)===pid,pending:!!U.pending[pid],me:pid===id}})};
+const B=s.b21,hid=B&&B.phase==='play',b2=s.game==='b21'&&B&&{phase:B.phase,min:B.min,max:B.max,hand:B.hand,myChips:B.chips[id]||0,myBought:B.bought[id]||0,myBet:B.bets[id]||0,
+ dealer:hid?[B.dealer[0],'?']:[...B.dealer],dealerTotal:hid?null:(B.dealer.length?bVal(B.dealer):null),myTurn:B.phase==='play'&&bCur(s)===id,turnName:B.phase==='play'?(s.players.find(x=>x.id===bCur(s))||{}).name:null,
+ canDouble:B.phase==='play'&&bCur(s)===id&&(B.hands[id]||[]).length===2&&(B.chips[id]||0)>=(B.bets[id]||0),turnLeft:Math.max(0,30000-(now-B.turnAt)),
+ seats:s.players.map(p=>({name:p.name,me:p.id===id,chips:B.chips[p.id]||0,bought:B.bought[p.id]||0,bet:B.bets[p.id]||0,cards:B.hands[p.id]||null,total:B.hands[p.id]?bVal(B.hands[p.id]):null,turn:B.phase==='play'&&bCur(s)===p.id,res:B.results&&B.results[p.id]||null}))};
+return {ultima:uv||null,b21:b2||null,parchis:pv||null,drink:dv||null,basta:bv||null,finished:fin,paused:s.paused&&{msg:s.paused.msg,elapsed:Date.now()-s.paused.since},hostPlays:s.players.some(p=>p.id===s.host),game:s.game,total:GAMES[s.game].pool.length,word:GAMES[s.game].word,round:s.round,mode:s.mode,drawn:[...s.drawn],remainingCount:s.remaining.length,revision:s.revision,isHost,
 winner:s.winner&&{name:s.winner.name,isMe:s.winner.id===id,amount:s.prizes.find(x=>x.key==='first').amount},
 me:me?{name:me.name,board:[...me.board],marks:[...me.marks],wins:me.wins,prizes:me.prizes,earned:me.earned}:null,
 config:{fee:s.config.feeCents,currency:s.config.currency,split:{...s.config.split}},
@@ -294,5 +397,5 @@ guess:q&&{seq:q.seq,max:q.max,open:q.open,answered:Object.keys(q.answers).length
  result:q.result&&{number:q.result.number,label:q.result.label,kind:q.result.kind,amount:q.result.amount,each:q.result.each,rolled:q.result.rolled,answers:q.result.answers,winners:q.result.winners.map(w=>({name:w.name,isMe:w.id===id}))}},
 players:s.players.map(p=>({drinks:s.drink?s.drink.count[p.id]||0:0,drinking:!!(s.drink&&s.drink.opt[p.id]),name:p.name,wins:p.wins,prizes:p.prizes,earned:p.earned,marked:p.marks.length,isHost:p.id===s.host,isMe:p.id===id,away:isHost&&s.drawn.length&&s.game!=='basta'?away(s,p):null}))};
 }
-g.Lottery={create,update,view,migrate,modes,patterns,patternsFor,games:{loteria:'Lotería',bingo:'Bingo',basta:'Basta',parchis:'Parchís'},drinkRules:DRINK_RULES,parchisGeo:{PTIP,PSTART,PSAFE:[...PSAFE],PRING,PGOAL},guessRanges};if(typeof module!=='undefined')module.exports=g.Lottery;
+g.Lottery={create,update,view,migrate,modes,patterns,patternsFor,games:{loteria:'Lotería',bingo:'Bingo',basta:'Basta',parchis:'Parchís',ultima:'¡Última!',b21:'21'},drinkRules:DRINK_RULES,parchisGeo:{PTIP,PSTART,PSAFE:[...PSAFE],PRING,PGOAL},guessRanges};if(typeof module!=='undefined')module.exports=g.Lottery;
 })(globalThis);

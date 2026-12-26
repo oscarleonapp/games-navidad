@@ -1,9 +1,9 @@
 // ---- MODO BEBEDOR: el anfitrión lo activa; cada jugador decide si se anota; antes de cada ronda se vota la regla.
 // Usa lo que define app.js: state, act, $, safe, canHost, modal, close, notify, confetti, startRoundNow.
 const DRINK_HELP={
- hit:{loteria:'Toma a quien le sale la carta en su cartón.',bingo:'Toma a quien le sale el número en su cartón.',basta:'Toma quien deja categorías vacías.',parchis:'Toma el equipo al que le comen una ficha.'},
- miss:{loteria:'Cada 5 cartas, toman los que no marcaron ninguna.',bingo:'Cada 5 bolas, toman los que no marcaron ninguna.',basta:'Toma quien hizo menos puntos en la letra.',parchis:'Toma quien saca 1 en el dado.'},
- winner:{loteria:'Al final, brindan el ganador y el que quedó más lejos.',bingo:'Al final, brindan el ganador y el que quedó más lejos.',basta:'En cada letra brindan el mejor y el peor.',parchis:'Al final brindan el equipo ganador y el último.'}};
+ hit:{ultima:'Toma a quien le hacen robar con +2 o +4.',b21:'Toma quien se pasa de 21.',loteria:'Toma a quien le sale la carta en su cartón.',bingo:'Toma a quien le sale el número en su cartón.',basta:'Toma quien deja categorías vacías.',parchis:'Toma el equipo al que le comen una ficha.'},
+ miss:{ultima:'Toma a quien atrapan sin decir ¡Última!',b21:'Toman los que pierden contra la banca.',loteria:'Cada 5 cartas, toman los que no marcaron ninguna.',bingo:'Cada 5 bolas, toman los que no marcaron ninguna.',basta:'Toma quien hizo menos puntos en la letra.',parchis:'Toma quien saca 1 en el dado.'},
+ winner:{ultima:'Al final, el ganador y el que tiene más cartas.',b21:'En cada mano, el que más ganó y el que más perdió.',loteria:'Al final, brindan el ganador y el que quedó más lejos.',bingo:'Al final, brindan el ganador y el que quedó más lejos.',basta:'En cada letra brindan el mejor y el peor.',parchis:'Al final brindan el equipo ganador y el último.'}};
 const drinkHelp=r=>(DRINK_HELP[r]||{})[state.game||'loteria']||'';
 let drinkVoteShown='',drinkSeen=null,drinkAnchor=0,drinkVoteAsked=0,drinkClosing=0,autoAfterDrink=false;
 
