@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id), C=id=>DECK[id-1];
 const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-let id=sessionStorage.getItem('loteriaId')||newId(), full=Lottery.create(id), state=Lottery.view(full,id), lan=false, ready=false, busy=false, auto=null, lastDraw=0, lastRound=1, lastWinner=null, voiceOn=localStorage.getItem('loteriaVoice')!=='off', voiceURI=localStorage.getItem('loteriaVoiceURI')||'', toastTimer;
+let id=sessionStorage.getItem('loteriaId')||newId(), full=Lottery.create(id), state=Lottery.view(full,id), lan=false, net=null, sala=null, ready=false, busy=false, auto=null, lastDraw=0, lastRound=1, lastWinner=null, voiceOn=localStorage.getItem('loteriaVoice')!=='off', voiceURI=localStorage.getItem('loteriaVoiceURI')||'', toastTimer;
 sessionStorage.setItem('loteriaId',id);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3300)}
@@ -15,7 +15,7 @@ function close(){if($('modal').open)$('modal').close()}
 function render(){
  const p=state.me;if(!p)return;let host=state.isHost,n=state.drawn.length,last=state.drawn.at(-1),ended=!!state.winner||!state.remainingCount,changed=last!==lastDraw||lastRound!==state.round;
  document.body.classList.toggle('is-guest',lan&&!host);document.body.classList.toggle('round-active',n>0);
- $('connection').textContent=lan?'● Red local LAN':'● Modo local';$('roundLabel').textContent='Ronda '+state.round+' · '+Lottery.modes[state.mode];$('playerTitle').textContent=p.name==='Anfitrión'?'Mi cartón':p.name;
+ renderConn();$('roundLabel').textContent='Ronda '+state.round+' · '+Lottery.modes[state.mode];$('playerTitle').textContent=p.name==='Anfitrión'?'Mi cartón':p.name;
  $('count').textContent=n+' / 54';$('marked').textContent=p.marks.length;$('progress').style.width=(n/54*100)+'%';$('remaining').textContent=state.remainingCount+' cartas por salir';
  if(changed||!ready){$('current').innerHTML=last?card(C(last)):'<div class="card-back"><div class="ornament">✺</div><b>LOTERÍA</b><span>LATINA</span><small>BUENA SUERTE</small></div>';$('rhyme').textContent=last?C(last).rhyme:'Saque la primera carta para iniciar la ronda.';if(last&&ready&&changed)speak(C(last));lastDraw=last;lastRound=state.round}
  $('board').innerHTML=p.board.map(c=>card(C(c),{interactive:true,mark:p.marks.includes(c),available:state.drawn.includes(c)})).join('');
@@ -29,10 +29,16 @@ function render(){
  if(state.winner&&(!lastWinner||lastWinner!==state.round)){lastWinner=state.round;if(ready)confetti(state.winner.isMe?220:90);modal('¡Tenemos ganador!','<div class="win-icon">🏆</div><div class="win">'+safe(state.winner.name)+'</div><p style="text-align:center">Completó el patrón de '+safe(Lottery.modes[state.mode].toLowerCase())+'.'+(lan&&state.winner.amount!=null?'<br>Gana el 1er lugar: <b>'+money(state.winner.amount)+'</b>':'')+'</p>'+(host?'<button class="primary" id="winNext">Jugar otra ronda</button>':'<button class="primary" id="winClose">Continuar</button>'));if($('winNext'))$('winNext').onclick=()=>{close();act({type:'reset'})};if($('winClose'))$('winClose').onclick=close}
  renderGuess();renderPrizes();renderClaim(won);
  ready=true;
- if(!lan&&tvChannel)tvChannel.postMessage(Lottery.view(full,''));
+ if(holdsState()&&tvChannel)tvChannel.postMessage(tvPayload());
 }
 async function api(action){const r=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,...action})});const data=await r.json();if(!r.ok)throw Error(data.error||'No se pudo conectar');return data}
-async function act(action){if(busy)return false;busy=true;try{state=lan?await api(action):Lottery.view(Lottery.update(full,id,action),id);render()}catch(e){notify(e.message)}finally{busy=false}return true}
+// net: null = un solo dispositivo, 'server' = LAN con node server.cjs, 'host'/'guest' = sala P2P por PIN.
+// Local and host hold the full state and run the engine here; server and guest ask someone else to.
+async function act(action){if(busy)return false;busy=true;try{
+ if(net==='server')state=await api(action);else if(net==='guest')state=await P2P.send(action);else{Lottery.update(full,id,action);changed()}
+ render()}catch(e){notify(e.message)}finally{busy=false}return true}
+const holdsState=()=>net!=='server'&&net!=='guest';
+function changed(){state=Lottery.view(full,id);if(net==='host'){saveHost();P2P.broadcast(pid=>Lottery.view(full,pid))}}
 $('board').addEventListener('click',e=>{let b=e.target.closest('[data-card]');if(b)act({type:'mark',card:Number(b.dataset.card)})});
 $('mode').innerHTML=Object.entries(Lottery.modes).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');$('mode').onchange=e=>act({type:'mode',mode:e.target.value});
 $('drawBtn').onclick=()=>{const a=state.alert;if(a&&a.away<=1&&!confirm(a.name+' está a '+a.away+' carta de ganar y quedan '+a.pending+' rifa(s) pendiente(s). Si la ronda termina, pasan acumuladas a la siguiente. ¿Sacar carta de todos modos?'))return;act({type:'draw'})};$('repeatBtn').onclick=()=>{if(!voiceOn){voiceOn=true;localStorage.setItem('loteriaVoice','on')}speak(C(state.drawn.at(-1)))};
@@ -44,12 +50,72 @@ $('autoBtn').onclick=startAuto;$('interval').onchange=()=>{if(auto){stopAuto();s
 $('historyBtn').onclick=()=>modal('Cartas cantadas ('+state.drawn.length+'/54)',state.drawn.length?'<div class="modal-history">'+[...state.drawn].reverse().map(x=>card(C(x))).join('')+'</div>':'<p>Todavía no ha salido ninguna carta.</p>');
 $('help').onclick=()=>modal('Cómo jugar','<p>1. El anfitrión selecciona el patrón de victoria y saca cartas manualmente o con el modo automático.</p><p>2. Escuche la rima y marque las cartas que aparezcan en su cartón. Solo puede marcar una carta que haya salido.</p><p>3. Al completar el patrón, pulse <b>¡LOTERÍA!</b>. El juego comprueba automáticamente la victoria.</p><p>4. Inicie una nueva ronda para repartir cartones distintos.</p>');
 $('settings').onclick=()=>{let voices='speechSynthesis'in window?speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es')):[];modal('Narrador y ajustes','<label for="voiceToggle">Narración</label><select id="voiceToggle"><option value="on">Activada</option><option value="off">Silenciada</option></select><label for="voiceSelect">Voz en español</label><select id="voiceSelect"><option value="">Automática del dispositivo</option>'+voices.map(v=>'<option value="'+safe(v.voiceURI)+'">'+safe(v.name)+' ('+safe(v.lang)+')</option>').join('')+'</select><p>La voz depende de las voces instaladas en su dispositivo. Algunas requieren Internet.</p><button id="testVoice" class="primary">Probar narrador</button>');$('voiceToggle').value=voiceOn?'on':'off';$('voiceSelect').value=voiceURI;$('voiceToggle').onchange=e=>{voiceOn=e.target.value==='on';localStorage.setItem('loteriaVoice',e.target.value);if(!voiceOn&&'speechSynthesis'in window)speechSynthesis.cancel()};$('voiceSelect').onchange=e=>{voiceURI=e.target.value;localStorage.setItem('loteriaVoiceURI',voiceURI)};$('testVoice').onclick=()=>speak(C(32))};
-function room(){const p=state.me;modal('Sala y jugadores','<label for="playerName">Su nombre</label><input id="playerName" maxlength="25" value="'+safe(p.name)+'"><button class="primary" id="saveName">Guardar nombre</button>'+(lan?'<p>Ya está en una sala LAN. Comparta esta dirección con los jugadores de la misma red WiFi.</p><input id="joinLink" readonly value="'+safe(location.origin)+'"><button id="copyLink" class="secondary full">Copiar enlace</button>':'<p>Está jugando en modo local. Para que otros jugadores se unan utilizando sus celulares, inicie el servidor LAN en un equipo conectado a la misma red WiFi.</p><button id="openLan" class="secondary full">Configurar multijugador LAN</button>')+'<p>Jugadores conectados a esta sala: <b>'+state.players.length+'</b></p>');$('saveName').onclick=()=>{act({type:'name',name:$('playerName').value});close()};if($('openLan'))$('openLan').onclick=showLan;if($('copyLink'))$('copyLink').onclick=()=>{const input=$('joinLink');input.select();try{document.execCommand('copy');notify('Enlace copiado')}catch(e){notify('Copie la dirección del campo')}}}
+const joinUrl=pin=>location.origin+location.pathname+'?sala='+pin;
+const myName=()=>localStorage.getItem('loteriaName')||'Jugador '+Math.floor(Math.random()*90+10);
+function qrSvg(text){const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}
+async function copyText(t){try{await navigator.clipboard.writeText(t);notify('Enlace copiado')}catch(e){notify('Copie el enlace del campo')}}
+function room(){
+ const p=state.me,name='<label for="playerName">Su nombre</label><input id="playerName" maxlength="25" value="'+safe(p?p.name:myName())+'"><button class="primary" id="saveName">Guardar nombre</button><div class="divider"></div>';
+ let body='';
+ if(net==='host'){const url=joinUrl(sala.pin);body='<p style="text-align:center">Para entrar, escaneen el código o abran el enlace y escriban el PIN:</p><div class="room-pin">'+sala.pin.replace(/(\d{3})(\d{3})/,'$1 $2')+'</div><div class="room-qr">'+qrSvg(url)+'</div><input id="joinLink" readonly value="'+safe(url)+'"><div class="room-actions"><button id="copyLink" class="secondary">Copiar enlace</button>'+(navigator.share?'<button id="shareLink" class="secondary">Compartir</button>':'')+'</div><p>Jugadores en la sala: <b>'+state.players.length+'</b>. Mantenga esta pestaña abierta y la computadora sin suspender: aquí corre la partida.</p><button id="closeRoom" class="secondary full">Cerrar sala</button>'}
+ else if(net==='guest')body='<p>Está en la sala <b>'+sala.pin+'</b> ('+(sala.status==='open'?'conectado':'conectando…')+').</p><button id="leaveRoom" class="secondary full">Salir de la sala</button>';
+ else if(net==='server')body='<p>Ya está en una sala LAN. Comparta esta dirección con los jugadores de la misma red WiFi.</p><input id="joinLink" readonly value="'+safe(location.origin)+'"><button id="copyLink" class="secondary full">Copiar enlace</button>';
+ else body='<p>Juegue con otros desde sus celulares, cada quien con su propio internet (WiFi o datos).</p>'+(savedHost()?'<button class="secondary full" id="resumeRoom">Recuperar sala '+savedHost().pin+'</button>':'')+'<button class="primary" id="createRoom">Crear sala (soy el anfitrión)</button><label for="pinInput">¿Le pasaron un PIN?</label><div class="item-add"><input id="pinInput" inputmode="numeric" maxlength="7" placeholder="PIN de 6 dígitos" autocomplete="off"><button class="secondary" id="joinBtn">Unirme</button></div><p><small>¿Sin internet? <a href="#" id="openLan">Versión LAN con servidor propio</a>.</small></p>';
+ modal('Sala y jugadores',name+body);
+ $('saveName').onclick=()=>{const v=$('playerName').value.trim();if(v)localStorage.setItem('loteriaName',v);if(p)act({type:'name',name:v});close()};
+ if($('copyLink'))$('copyLink').onclick=()=>copyText($('joinLink').value);
+ if($('shareLink'))$('shareLink').onclick=()=>navigator.share({title:'Lotería Latina',text:'Entre a mi sala de lotería con el PIN '+sala.pin,url:joinUrl(sala.pin)}).catch(()=>{});
+ if($('createRoom'))$('createRoom').onclick=()=>{close();startHost(P2P.newPin())};
+ if($('resumeRoom'))$('resumeRoom').onclick=()=>{const v=savedHost();full=Lottery.migrate(v.full);id=v.id;sessionStorage.setItem('loteriaId',id);close();startHost(v.pin,true)};
+ if($('joinBtn')){const go=()=>{const pin=$('pinInput').value.replace(/\D/g,'');if(pin.length!==6)return notify('El PIN tiene 6 dígitos');close();joinRoom(pin)};$('joinBtn').onclick=go;$('pinInput').onkeydown=e=>{if(e.key==='Enter')go()}}
+ if($('openLan'))$('openLan').onclick=e=>{e.preventDefault();showLan()};
+ if($('closeRoom'))$('closeRoom').onclick=()=>{if(!confirm('¿Cerrar la sala? Los jugadores se desconectarán.'))return;P2P.leave();localStorage.removeItem('loteriaHost');net=null;lan=false;sala=null;changed();close();render()};
+ if($('leaveRoom'))$('leaveRoom').onclick=()=>{P2P.leave();location.href=location.pathname};
+}
+function renderConn(){
+ const st=sala&&sala.status,wait=st&&st!=='open'?(st==='notfound'?' · sala no encontrada':st==='taken'?' · recuperando sala…':st==='offline'?' · sin internet':' · conectando…'):'';
+ $('connection').textContent=net==='server'?'● Red local LAN':net==='host'?'● Sala '+sala.pin+' · anfitrión'+wait:net==='guest'?'● Sala '+sala.pin+wait:'● Modo local';
+ $('connection').classList.toggle('warn',!!wait);
+}
+// Host room survives a page reload: the full game and the PIN are kept in this browser.
+const savedHost=()=>{try{const v=JSON.parse(localStorage.getItem('loteriaHost'));return v&&v.full&&v.pin?v:null}catch(e){return null}};
+const saveHost=()=>{try{localStorage.setItem('loteriaHost',JSON.stringify({pin:sala.pin,id,full}))}catch(e){}};
+let wakeLock=null;
+async function keepAwake(){try{if('wakeLock'in navigator&&document.visibilityState==='visible'&&!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.onrelease=()=>wakeLock=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(net==='host')keepAwake()});
+function startHost(pin,resume){
+ if(!P2P.available())return notify('No se pudo cargar el módulo de salas; revise su conexión');
+ net='host';lan=true;sala={pin,status:'connecting'};sessionStorage.setItem('loteriaHostPin',pin);
+ P2P.host(pin,{onAction:(pid,a)=>{Lottery.update(full,pid,a);changed();render()},viewFor:pid=>Lottery.view(full,pid),
+  onStatus:st=>{
+   // A fresh room whose PIN is taken just picks another; a resumed one waits for the old tab's registration to expire.
+   if(st==='taken'&&!resume)return startHost(P2P.newPin());
+   if(st==='taken')setTimeout(()=>{if(net==='host'&&sala.pin===pin)startHost(pin,true)},5000);
+   sala.status=st;renderConn();if(st==='open'&&!resume&&!$('modal').open)room()}});
+ changed();keepAwake();render();
+}
+function joinRoom(pin){
+ if(!P2P.available())return notify('No se pudo cargar el módulo de salas; revise su conexión');
+ net='guest';lan=true;sala={pin,status:'connecting'};state={...state,me:null};
+ history.replaceState(null,'',location.pathname+'?sala='+pin);
+ P2P.join(pin,id,{onState:v=>{if(!busy){state=v;render()}},onStatus:async st=>{sala.status=st;renderConn();
+  if(st==='open'){try{state=await P2P.send({type:'join',name:myName()});render()}catch(e){notify(e.message)}}
+  else if(st==='notfound')notify('No se encontró la sala '+pin+'. Revise el PIN y que el anfitrión tenga el juego abierto.')}});
+ renderConn();
+}
 function showLan(){modal('Jugar en red local','<p>El modo LAN permite hasta 30 jugadores sin Internet. El servidor es el anfitrión de la partida.</p><ol><li>Descargue y extraiga el paquete en una computadora con Node.js instalado.</li><li>Abra una terminal en la carpeta y ejecute <code>node server.cjs</code>.</li><li>Abra la dirección WiFi que se muestra en la terminal en todos los celulares. Entre primero desde el dispositivo anfitrión.</li></ol><a class="primary" href="loteria-lan.zip" download>Descargar versión LAN (.zip)</a><p>La versión web publicada funciona en modo individual. La APK con servidor Android nativo es una fase posterior.</p>')}
-$('roomBtn').onclick=room;$('playersBtn').onclick=room;$('lanBtn').onclick=()=>lan?room():showLan();document.querySelector('.close').onclick=close;
+$('roomBtn').onclick=room;$('playersBtn').onclick=room;$('lanBtn').onclick=room;document.querySelector('.close').onclick=close;
 const joinLan=()=>api({type:'join',name:'Jugador '+Math.floor(Math.random()*90+10)});
 async function poll(){if(busy)return;try{const r=await fetch('/api/state',{cache:'no-store',headers:{'X-Player-Id':id}});if(r.status===404||r.status===403){state=await joinLan();render();notify('Reconectado a la sala LAN');return}if(r.ok){let next=await r.json();if(next.revision!==state.revision&&!busy){state=next;render()}}}catch(e){notify('Conexión LAN interrumpida; intentando reconectar.')}}
-async function init(){try{const r=await fetch('/api/lan',{cache:'no-store'});if(r.ok&&(await r.json()).lan){lan=true;state=await joinLan();render();setInterval(poll,1000);return}}catch(e){}render()}init();
+async function init(){
+ try{const r=await fetch('/api/lan',{cache:'no-store'});if(r.ok&&(await r.json()).lan){net='server';lan=true;state=await joinLan();render();setInterval(poll,1000);return}}catch(e){}
+ const pin=(new URLSearchParams(location.search).get('sala')||'').replace(/\D/g,'');
+ if(pin.length===6){let saved=null;try{saved=JSON.parse(localStorage.getItem('loteriaHost'))}catch(e){}
+  // Only the tab that created the room resumes it; anyone else opening the link joins as a player.
+  if(!saved||saved.pin!==pin||sessionStorage.getItem('loteriaHostPin')!==pin)return joinRoom(pin)}
+ // Auto-resume only in the tab that created the room (survives reload); other tabs offer it in the room dialog.
+ try{const saved=JSON.parse(localStorage.getItem('loteriaHost'));if(saved&&saved.full&&saved.pin&&sessionStorage.getItem('loteriaHostPin')===saved.pin){full=Lottery.migrate(saved.full);id=saved.id;sessionStorage.setItem('loteriaId',id);startHost(saved.pin,true);notify('Sala '+saved.pin+' recuperada');return}}catch(e){}
+ render()}init();
 
 $("deckBtn").onclick=()=>modal("Baraja completa · 54 cartas",'<div class="modal-history gallery">'+DECK.map(c=>card(c)).join("")+'</div>');
 
@@ -123,7 +189,8 @@ function confetti(n){
 
 // ---- Pantalla TV. LAN: tv.html lee /api/tv. Local: esta pestaña le envía la vista pública por BroadcastChannel.
 const tvChannel='BroadcastChannel'in window?new BroadcastChannel('loteria-tv'):null;
-if(tvChannel)tvChannel.onmessage=e=>{if(e.data&&e.data.type==='hello'&&!lan)tvChannel.postMessage(Lottery.view(full,''))};
+const tvPayload=()=>({...Lottery.view(full,''),room:net==='host'&&sala?{pin:sala.pin,url:joinUrl(sala.pin)}:null});
+if(tvChannel)tvChannel.onmessage=e=>{if(e.data&&e.data.type==='hello'&&holdsState())tvChannel.postMessage(tvPayload())};
 const tvUrl=()=>new URL('tv.html',location.href).href;
 // Presentation API: Chrome renders tv.html itself and streams it to the Chromecast (no Google Cast app to register).
 // It needs a secure context: https (GitHub Pages) or http://localhost, not http://192.168.x.x.
@@ -131,7 +198,10 @@ let tvRequest=null;
 if('PresentationRequest'in window&&isSecureContext){try{tvRequest=new PresentationRequest([tvUrl()]);navigator.presentation.defaultRequest=tvRequest}catch(e){tvRequest=null}}
 $('tvBtn').onclick=()=>{
  const canCast=!!tvRequest,why=!('PresentationRequest'in window)?'Este navegador no permite enviar a Chromecast desde la página (Chrome y Edge sí; en Brave active <b>brave://settings/extensions → Media Router</b>).':!isSecureContext?'Para enviar desde aquí, abra el juego en esta computadora con <b>http://localhost:'+location.port+'</b> (la dirección con números de red no lo permite).':'';
- modal('📺 Pantalla para la TV','<p>Muestra en grande la carta cantada, las cartas que ya salieron, la bolsa, los premios, los jugadores, las rifas y el ganador.</p>'+(canCast?'<button class="primary" id="tvCast">Enviar a la TV (Chromecast)</button>':'<p>'+why+'</p>')+'<button class="secondary full" id="tvOpen">Abrir pantalla TV en otra ventana</button><p><small>Otra opción: abra la pantalla TV, póngala en pantalla completa (F11) y use el menú del navegador <b>⋮ → Enviar… → Enviar pestaña</b>.'+(lan?'':' En modo local, mantenga abierta también esta pestaña: la TV recibe la partida desde aquí.')+'</small></p>');
+ modal('📺 Pantalla para la TV','<p>Muestra en grande la carta cantada, las cartas que ya salieron, la bolsa, los premios, los jugadores, las rifas y el ganador.</p>'+(canCast?'<button class="primary" id="tvCast">Enviar a la TV (Chromecast)</button>':'<p>'+why+'</p>')+'<button class="secondary full" id="tvOpen">Abrir pantalla TV en otra ventana</button><p><small>Otra opción: abra la pantalla TV, póngala en pantalla completa (F11) y use el menú del navegador <b>⋮ → Enviar… → Enviar pestaña</b>.'+(net==='server'?'':' Mantenga abierta también esta pestaña: la TV recibe la partida desde aquí.')+'</small></p>');
  if($('tvCast'))$('tvCast').onclick=()=>tvRequest.start().then(()=>{close();notify('Pantalla enviada a la TV')}).catch(e=>notify(e.name==='NotAllowedError'||e.name==='AbortError'?'Envío cancelado':'No se encontró un Chromecast en la red'));
  $('tvOpen').onclick=()=>{window.open(tvUrl(),'loteria-tv');close()};
 };
+
+// PWA: instalar y abrir sin conexión. Solo en https o localhost (lo exige el navegador).
+if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});

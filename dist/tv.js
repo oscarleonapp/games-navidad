@@ -2,7 +2,7 @@
 // anfitrión por BroadcastChannel (mismo navegador), así también funciona desde GitHub Pages.
 const $=id=>document.getElementById(id),C=id=>DECK[id-1];
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let state=null,lastKey='',lastDraw=null,winnerShown=null,resultShown=0,resultUntil=0;
+let room=null,roomKey='',state=null,lastKey='',lastDraw=null,winnerShown=null,resultShown=0,resultUntil=0;
 const money=c=>(state&&state.config?state.config.currency:'Q')+Math.round(c/100);
 function card(c){return '<div class="lot-card illustrated"><span class="artwork art-'+c.id+'" aria-hidden="true"></span><span class="num">'+String(c.id).padStart(2,'0')+'</span><span class="name">'+safe(c.name)+'</span></div>'}
 
@@ -16,8 +16,11 @@ function render(){
  $('tvPot').innerHTML=s.pot?'<small>Bolsa</small><b>'+money(s.pot.cents)+'</b><small>'+s.pot.players+' × '+money(s.config.fee)+'</small>':'';
  $('tvPrizes').innerHTML=(s.prizes||[]).map(z=>'<div class="tv-prize'+(z.awarded?' done':'')+'"><div><b>'+safe(z.label)+'</b>'+(z.carried?' <span class="tag">acumulado</span>':'')+'<small>'+(z.awarded?'🏅 '+z.winners.map(w=>safe(w.name)).join(', '):z.key==='first'?'¡Para quien cante Lotería!':z.kind==='cash'&&!z.amount?'Desde 3 jugadores':'Por rifar')+'</small></div><span>'+(z.kind==='cash'?money(z.amount):'🎁')+'</span></div>').join('')||'<p class="tv-empty">Sin premios configurados.</p>';
  $('tvPlayers').innerHTML=[...s.players].sort((a,b)=>(b.earned||0)-(a.earned||0)||b.wins-a.wins).map(p=>'<div class="tv-player"><span class="avatar">'+safe(p.name.slice(0,1).toUpperCase())+'</span><b>'+safe(p.name)+'</b><span>'+(p.wins?p.wins+' 🏆 ':'')+(p.prizes?p.prizes+' 🎁 ':'')+(p.earned?money(p.earned):'')+'</span></div>').join('');
+ renderJoin();
  overlay();
 }
+// Room PIN + QR so people can join straight from the TV.
+function renderJoin(){const el=$('tvJoin'),k=room?room.pin:'';if(k===roomKey)return;roomKey=k;el.hidden=!room;if(!room)return;const q=qrcode(0,'M');q.addData(room.url);q.make();el.innerHTML='<div class="tv-qr">'+q.createSvgTag({cellSize:4,margin:1,scalable:true})+'</div><div><small>Entre a la sala</small><b>'+room.pin.replace(/(\d{3})(\d{3})/,'$1 $2')+'</b><small>Escanee o use el PIN</small></div>'}
 // Priority: round winner > open raffle > a raffle result (shown for 15 s).
 function overlay(){
  const s=state,o=$('tvOverlay'),q=s.guess;let html='',key='';
@@ -40,6 +43,6 @@ async function init(){
   const poll=async()=>{try{const r=await fetch('api/tv',{cache:'no-store'});if(r.ok){const next=await r.json();if(!state||next.revision!==state.revision){state=next;render()}}}catch(e){}};
   poll();setInterval(poll,1000);return}}catch(e){}
  // Local mode: the host tab broadcasts its public view on every change.
- if('BroadcastChannel'in window){const ch=new BroadcastChannel('loteria-tv');ch.onmessage=e=>{state=e.data;render()};ch.postMessage({type:'hello'})}
+ if('BroadcastChannel'in window){const ch=new BroadcastChannel('loteria-tv');ch.onmessage=e=>{const d=e.data;if(!d||d.type==='hello')return;const{room:r,...v}=d;room=r||null;state=v;render()};ch.postMessage({type:'hello'})}
 }
 init();

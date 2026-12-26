@@ -1,7 +1,18 @@
 # Lotería Latina
 Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustraciones originales, 6 patrones, narrador del navegador y servidor LAN sin dependencias externas.
 
-## LAN
+## Jugar con otros (sala con PIN, sin servidor)
+1. Abra https://oscarleonapp.github.io/games-navidad/ en la computadora del anfitrión (Chrome o Edge recomendado).
+2. Pulse **👥 Jugar con otros** → **Crear sala**. Aparecen un **PIN de 6 dígitos** y un **código QR**.
+3. Cada jugador escanea el QR con su celular, o abre la página y escribe el PIN. Cada quien usa su propio internet (WiFi o datos).
+4. Pulse **📺** para enviar la pantalla de juego a la TV por Chromecast; la TV también muestra el PIN y el QR.
+
+La partida corre en la pestaña del anfitrión: manténgala abierta y la computadora sin suspender. Si se recarga, la sala se recupera con el mismo PIN y los jugadores se reconectan solos. La conexión entre dispositivos es directa (WebRTC); el servicio gratuito de PeerJS solo se usa para presentarlos. Con datos móviles, algunas operadoras bloquean conexiones directas: si un celular no logra entrar, que se conecte al WiFi.
+
+La página se puede **instalar como app** (PWA) desde el menú del navegador.
+
+## LAN sin internet (avanzado)
+Si no hay internet, use el servidor propio en una computadora:
 1. Instale Node.js 18 o posterior.
 2. Extraiga el ZIP y abra una terminal en la carpeta.
 3. Ejecute `node server.cjs`.
@@ -10,7 +21,7 @@ Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustracio
 
 Las voces dependen del dispositivo; para funcionamiento completamente offline, seleccione una voz local instalada. El servidor de desarrollo LAN es para redes de confianza, no para Internet.
 
-## Bolsa y premios (solo LAN)
+## Bolsa y premios (en sala)
 Cada jugador aporta una cuota (por defecto Q1). La bolsa se cierra al sacar la primera carta y se reparte así (configurable en **⚙ Configurar**):
 - **1er lugar (90%)**: para quien presione **¡LOTERÍA!** primero. Cuando las cartas de su patrón ya salieron, aparece un botón gigante con confeti; si dos jugadores completan a la vez, gana solo el primero que lo presione. Marcar las cartas es opcional.
 - **2do lugar (7%) y 3er lugar (3%)**: se rifan durante la partida con **🎁 Rifar premio**. Cada jugador escribe un número; al revelar, se sortea el número ganador y solo gana quien acierte exacto. Si varios aciertan, se reparten quetzales enteros; lo que no se pueda dividir pasa acumulado, y si el premio no alcanza para Q1 a cada uno, lo gana quien envió su número primero.
