@@ -1,11 +1,24 @@
 const $=id=>document.getElementById(id), C=id=>DECK[id-1];
 const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-let id=sessionStorage.getItem('loteriaId')||newId(), full=Lottery.create(id), state=Lottery.view(full,id), lan=false, net=null, sala=null, ready=false, busy=false, auto=null, lastDraw=0, lastRound=1, lastWinner=null, voiceOn=localStorage.getItem('loteriaVoice')!=='off', voiceURI=localStorage.getItem('loteriaVoiceURI')||'', toastTimer;
+let id=sessionStorage.getItem('loteriaId')||newId(), full=Lottery.create(id), state=Lottery.view(full,id), lan=false, net=null, sala=null, ready=false, busy=false, auto=null, lastDraw=0, lastRound=1, lastWinner=null, voiceURI=localStorage.getItem('loteriaVoiceURI')||'', toastTimer;
 sessionStorage.setItem('loteriaId',id);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3300)}
 const card=(c,o)=>Items.card(c,o);
-function speak(text){if(!voiceOn||!text||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-GT';let voices=speechSynthesis.getVoices();let v=voices.find(v=>v.voiceURI===voiceURI)||voices.find(v=>/es[-_]GT/i.test(v.lang))||voices.find(v=>/es[-_]MX/i.test(v.lang))||voices.find(v=>v.lang.startsWith('es'));if(v)u.voice=v;u.rate=.92;u.pitch=1.04;speechSynthesis.speak(u)}catch(e){}}
+// ---- Narrador. Uses the device's own voices; quality varies a lot, so rank them and pick the best one.
+// Score: natural/neural/premium voices first, Latin American Spanish over Spain, robotic engines (eSpeak) last.
+function voiceScore(v){const n=v.name+' '+v.voiceURI,l=v.lang.replace('_','-');let sc=0;
+ if(/natural|neural/i.test(n))sc+=40;if(/online/i.test(n))sc+=8;if(/premium|enhanced|mejorad/i.test(n))sc+=30;if(/google/i.test(n))sc+=20;
+ if(/es-(MX|US|419|GT|CO|AR|CL|PE|VE)/i.test(l))sc+=6;else if(/es-ES/i.test(l))sc+=3;
+ if(/paulina|m[oó]nica|dalia|jorge|elvira|alvaro|camila|valentina|sabina|helena|lupe|mia/i.test(n))sc+=4;
+ if(/espeak|robot|compact|eloquence|grandma|grandpa|rocko|shelley|flo|sandy|reed|eddy/i.test(n))sc-=40;
+ return sc}
+const spanishVoices=()=>'speechSynthesis'in window?speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang)).sort((a,b)=>voiceScore(b)-voiceScore(a)):[];
+const pickVoice=()=>{const vs=spanishVoices();return vs.find(v=>v.voiceURI===voiceURI)||vs[0]||null};
+if('speechSynthesis'in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}
+// Only the device running the game narrates by default: many phones talking at once, slightly out of sync, sounds awful.
+const voiceEnabled=()=>{const p=localStorage.getItem('loteriaVoice');return p?p==='on':net!=='guest'};
+function speak(text,force){if((!force&&!voiceEnabled())||!text||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text),v=pickVoice();u.lang=v?v.lang:'es-MX';if(v)u.voice=v;u.rate=.95;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
 function stopAuto(){clearInterval(auto);auto=null;$('autoBtn').textContent='▶ Auto';$('hvAuto').textContent='▶ Auto'}
 function modal(title,html){if(!$('claimOverlay').hidden)return;$('modalTitle').textContent=title;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
 function close(){if($('modal').open)$('modal').close()}
@@ -41,7 +54,7 @@ function changed(){state=Lottery.view(full,id);if(net==='host'){saveHost();P2P.b
 $('board').addEventListener('click',e=>{let b=e.target.closest('[data-card]');if(b)act({type:'mark',card:Number(b.dataset.card)})});
 $('game').innerHTML=Object.entries(Lottery.games).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');$('game').onchange=e=>act({type:'game',game:e.target.value});
 $('mode').innerHTML=Object.entries(Lottery.modes).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');$('mode').onchange=e=>act({type:'mode',mode:e.target.value});
-$('drawBtn').onclick=()=>{const a=state.alert;if(a&&a.away<=1&&!confirm(a.name+' está a '+a.away+' '+unit(a.away)+' de ganar y quedan '+a.pending+' rifa(s) pendiente(s). Si la ronda termina, pasan acumuladas a la siguiente. ¿Sacar carta de todos modos?'))return;act({type:'draw'})};$('repeatBtn').onclick=()=>{if(!voiceOn){voiceOn=true;localStorage.setItem('loteriaVoice','on')}speak(Items.speech(state.game||'loteria',state.drawn.at(-1)))};
+$('drawBtn').onclick=()=>{const a=state.alert;if(a&&a.away<=1&&!confirm(a.name+' está a '+a.away+' '+unit(a.away)+' de ganar y quedan '+a.pending+' rifa(s) pendiente(s). Si la ronda termina, pasan acumuladas a la siguiente. ¿Sacar carta de todos modos?'))return;act({type:'draw'})};$('repeatBtn').onclick=()=>{speak(Items.speech(state.game||'loteria',state.drawn.at(-1)),true)};
 $('shuffle').onclick=()=>act({type:'reshuffle'});$('claim').onclick=()=>act({type:'claim'});$('newRound').onclick=()=>{if(state.drawn.length&&!state.winner&&!confirm('¿Finalizar esta ronda y repartir nuevos cartones? Los premios no entregados pasan acumulados a la siguiente ronda.'))return;stopAuto();act({type:'reset'})};
 function startAuto(){if(auto){stopAuto();return}if(state.drawn.length===0)act({type:'draw'});$('autoBtn').textContent='Ⅱ Pausar';$('hvAuto').textContent='Ⅱ Pausar';auto=setInterval(()=>tryDraw(5),Number($('interval').value)*1000)}
 // If another request is in flight, retry shortly instead of silently skipping this draw.
@@ -49,7 +62,16 @@ async function tryDraw(left){if(!auto)return;if(!(await act({type:'draw'}))&&lef
 $('autoBtn').onclick=startAuto;$('interval').onchange=()=>{if(auto){stopAuto();startAuto()}};
 $('historyBtn').onclick=()=>state.game==='bingo'?modal('Bolas cantadas ('+state.drawn.length+'/75)',Items.board75(state.drawn)):modal('Cartas cantadas ('+state.drawn.length+'/54)',state.drawn.length?'<div class="modal-history">'+[...state.drawn].reverse().map(x=>card(C(x))).join('')+'</div>':'<p>Todavía no ha salido ninguna carta.</p>');
 $('help').onclick=()=>modal('Cómo jugar','<p>1. El anfitrión selecciona el patrón de victoria y saca cartas manualmente o con el modo automático.</p><p>2. Escuche la rima y marque las cartas que aparezcan en su cartón. Solo puede marcar una carta que haya salido.</p><p>3. Al completar el patrón, pulse <b>¡LOTERÍA!</b>. El juego comprueba automáticamente la victoria.</p><p>4. Inicie una nueva ronda para repartir cartones distintos.</p>');
-$('settings').onclick=()=>{let voices='speechSynthesis'in window?speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es')):[];modal('Narrador y ajustes','<label for="voiceToggle">Narración</label><select id="voiceToggle"><option value="on">Activada</option><option value="off">Silenciada</option></select><label for="voiceSelect">Voz en español</label><select id="voiceSelect"><option value="">Automática del dispositivo</option>'+voices.map(v=>'<option value="'+safe(v.voiceURI)+'">'+safe(v.name)+' ('+safe(v.lang)+')</option>').join('')+'</select><p>La voz depende de las voces instaladas en su dispositivo. Algunas requieren Internet.</p><button id="testVoice" class="primary">Probar narrador</button>');$('voiceToggle').value=voiceOn?'on':'off';$('voiceSelect').value=voiceURI;$('voiceToggle').onchange=e=>{voiceOn=e.target.value==='on';localStorage.setItem('loteriaVoice',e.target.value);if(!voiceOn&&'speechSynthesis'in window)speechSynthesis.cancel()};$('voiceSelect').onchange=e=>{voiceURI=e.target.value;localStorage.setItem('loteriaVoiceURI',voiceURI)};$('testVoice').onclick=()=>speak(Items.speech('loteria',32))};
+$('settings').onclick=()=>{
+ const vs=spanishVoices(),best=vs[0],cur=pickVoice(),mac=/Mac/i.test(navigator.platform),edge=/Edg\//.test(navigator.userAgent);
+ modal('Narrador y ajustes','<label for="voiceToggle">Narración en este dispositivo</label><select id="voiceToggle"><option value="on">Activada</option><option value="off">Silenciada</option></select><p><small>Por defecto narra solo el dispositivo del anfitrión, para que no hablen todos los celulares a la vez.</small></p>'
+  +'<label>Voz</label>'+(vs.length?'<div class="voice-list">'+vs.map((v,i)=>'<div class="voice-row'+(cur&&v.voiceURI===cur.voiceURI?' sel':'')+'"><label><input type="radio" name="voice" value="'+safe(v.voiceURI)+'"'+(cur&&v.voiceURI===cur.voiceURI?' checked':'')+'> '+safe(v.name)+' <small>'+safe(v.lang)+'</small>'+(i===0?' <span class="tag">mejor</span>':'')+'</label><button class="subtle" data-try="'+i+'">▶ Probar</button></div>').join('')+'</div>':'<p>Este navegador no tiene voces en español.</p>')
+  +'<details class="voice-help"'+(!best||voiceScore(best)<25?' open':'')+'><summary>¿Suena robótica? Consiga una voz mejor</summary><ul>'+(edge?'':'<li><b>Microsoft Edge</b> trae voces muy naturales gratis (busque las que dicen «Natural», p. ej. Dalia o Jorge). Abra el juego en Edge.</li>')+'<li><b>Google Chrome</b> incluye «Google español» (necesita internet).</li>'+(mac?'<li><b>Mac</b>: Ajustes del Sistema → Accesibilidad → Contenido leído → Voz del sistema → Gestionar voces → Español → descargue <b>Paulina (Mejorada)</b> o <b>Mónica (Premium)</b>, y reinicie el navegador.</li>':'<li><b>Windows</b>: Configuración → Hora e idioma → Voz → Agregar voces → Español (México).</li>')+'</ul></details>');
+ $('voiceToggle').value=voiceEnabled()?'on':'off';
+ $('voiceToggle').onchange=e=>{localStorage.setItem('loteriaVoice',e.target.value);if(e.target.value==='off'&&'speechSynthesis'in window)speechSynthesis.cancel()};
+ $('modalBody').onchange=e=>{if(e.target.name==='voice'){voiceURI=e.target.value;localStorage.setItem('loteriaVoiceURI',voiceURI);document.querySelectorAll('.voice-row').forEach(r=>r.classList.toggle('sel',r.contains(e.target)))}};
+ $('modalBody').onclick=e=>{const b=e.target.closest('[data-try]');if(!b)return;const v=vs[+b.dataset.try];try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(Items.speech(state.game||'loteria',state.game==='bingo'?12:1));u.voice=v;u.lang=v.lang;u.rate=.95;speechSynthesis.speak(u)}catch(err){}};
+};
 const joinUrl=pin=>location.origin+location.pathname+'?sala='+pin;
 const myName=()=>localStorage.getItem('loteriaName')||'Jugador '+Math.floor(Math.random()*90+10);
 function qrSvg(text){const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}
