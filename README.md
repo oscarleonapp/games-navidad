@@ -19,6 +19,22 @@ La partida corre en la pestaña del anfitrión: manténgala abierta y la computa
 
 La página se puede **instalar como app** (PWA) desde el menú del navegador.
 
+## Clave de la familia
+Para que nadie ajeno pueda entrar ni cortar un juego, el juego pide una **clave**.
+
+- **La clave no se publica.** En la versión publicada se guarda como secreto de GitHub Actions; al publicar solo se incluye una huella (PBKDF2 con sal) para la pantalla «Escriba la clave».
+- **La sala exige la clave.** La laptop del anfitrión le pide a cada celular o TV que demuestre que conoce la clave (desafío con HMAC); la clave nunca viaja por la red. Aunque alguien lea el código de la página, no puede entrar a una sala sin la clave.
+- Use una clave de **al menos 10 caracteres** y difícil de adivinar.
+
+**Configurar o cambiar la clave de la versión publicada** (pide la clave sin mostrarla en pantalla):
+```bash
+gh secret set GAME_KEY --repo oscarleonapp/games-navidad
+gh workflow run "Deploy GitHub Pages" --repo oscarleonapp/games-navidad
+```
+**Servidor LAN:** copie `.env.example` a `.env` y escriba la clave en `GAME_KEY=`. El archivo `.env` nunca se sube a GitHub.
+
+Sin clave configurada, el juego queda abierto.
+
 ## LAN sin internet (avanzado)
 Si no hay internet, use el servidor propio en una computadora:
 1. Instale Node.js 18 o posterior.

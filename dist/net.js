@@ -17,11 +17,18 @@ const P2P=(()=>{
   // Lost the PeerJS broker (sleep, WiFi blip): existing players stay connected; reconnect so new ones can join.
   peer.on('disconnected',()=>{onStatus('offline');retry=setTimeout(()=>{if(peer&&!peer.destroyed)peer.reconnect()},2500)});
   peer.on('connection',c=>{
-   c.on('data',msg=>{
+   // Every device must answer a fresh random challenge with HMAC(family key) before it can do anything.
+   c.nonce=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+   c.on('open',()=>c.send({type:'challenge',nonce:c.nonce}));
+   c.on('data',async msg=>{
     if(!msg||typeof msg!=='object')return;
     // The first message binds this connection to a secret player id; it can't act as anyone else afterwards.
     // TV screens connect as spectators (empty player id): they get the public view and can't act.
-    if(msg.type==='hello'){if(conns.has(c))return;if(msg.tv){conns.set(c,'');if(c.open)c.send({type:'state',view:viewFor('')});return}if(!validId(msg.id))return c.close();conns.set(c,msg.id);return}
+    if(msg.type==='hello'){if(conns.has(c)||c.checking)return;c.checking=true;
+     const ok=await Access.verify(c.nonce,msg.proof);c.checking=false;
+     if(!ok){try{c.send({type:'denied'})}catch(e){}setTimeout(()=>c.close(),300);return}
+     if(msg.tv){conns.set(c,'');c.send({type:'welcome'});c.send({type:'state',view:viewFor('')});return}
+     if(!validId(msg.id))return c.close();conns.set(c,msg.id);c.send({type:'welcome'});return}
     const pid=conns.get(c);if(!pid||msg.type!=='act')return; // spectators ('') can't act
     let res;try{onAction(pid,msg.action);res={type:'res',req:msg.req,ok:true,view:viewFor(pid)}}catch(e){res={type:'res',req:msg.req,ok:false,error:e.message}}
     if(c.open)c.send(res);
@@ -38,9 +45,13 @@ const P2P=(()=>{
   const connect=()=>{
    if(!peer||peer.destroyed)return;if(peer.disconnected)peer.reconnect();
    conn=peer.connect(PREFIX+pin,{reliable:true});
-   conn.on('open',()=>{conn.send(tv?{type:'hello',tv:true}:{type:'hello',id});onStatus('open')});
-   conn.on('data',msg=>{if(!msg)return;if(msg.type==='state')onState(msg.view);else if(msg.type==='res'){const p=pending.get(msg.req);if(p){pending.delete(msg.req);msg.ok?p.res(msg.view):p.rej(Error(msg.error))}}});
-   conn.on('close',()=>{onStatus('closed');clearTimeout(retry);retry=setTimeout(connect,3000)});
+   let denied=false;
+   conn.on('data',async msg=>{if(!msg)return;
+    if(msg.type==='challenge'){const proof=await Access.proof(msg.nonce);conn.send(tv?{type:'hello',tv:true,proof}:{type:'hello',id,proof});return}
+    if(msg.type==='welcome')return onStatus('open');
+    if(msg.type==='denied'){denied=true;clearTimeout(retry);return onStatus('denied')}
+    if(msg.type==='state')onState(msg.view);else if(msg.type==='res'){const p=pending.get(msg.req);if(p){pending.delete(msg.req);msg.ok?p.res(msg.view):p.rej(Error(msg.error))}}});
+   conn.on('close',()=>{if(denied)return;onStatus('closed');clearTimeout(retry);retry=setTimeout(connect,3000)});
   };
   peer.on('open',connect);
   peer.on('error',e=>{onStatus(e.type==='peer-unavailable'?'notfound':e.type==='network'||e.type==='server-error'||e.type==='socket-error'?'offline':'error',e);clearTimeout(retry);retry=setTimeout(connect,4000)});

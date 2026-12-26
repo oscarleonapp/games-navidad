@@ -43,7 +43,7 @@ function render(){
  ready=true;
  if(holdsState()&&tvChannel)tvChannel.postMessage(tvPayload());
 }
-async function api(action){const r=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,...action})});const data=await r.json();if(!r.ok)throw Error(data.error||'No se pudo conectar');return data}
+async function api(action){const r=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-Game-Key':Access.key()},body:JSON.stringify({id,...action})});const data=await r.json();if(!r.ok)throw Error(data.error||'No se pudo conectar');return data}
 // net: null = un solo dispositivo, 'server' = LAN con node server.cjs, 'host'/'guest' = sala P2P por PIN.
 // Local and host hold the full state and run the engine here; server and guest ask someone else to.
 async function act(action){if(busy)return false;busy=true;try{
@@ -124,13 +124,14 @@ function joinRoom(pin){
  history.replaceState(null,'',location.pathname+'?sala='+pin);
  P2P.join(pin,id,{onState:v=>{if(!busy){state=v;render()}},onStatus:async st=>{sala.status=st;renderConn();
   if(st==='open'){try{state=await P2P.send({type:'join',name:myName()});render()}catch(e){notify(e.message)}}
+  else if(st==='denied')notify('La sala rechazó la clave de este dispositivo. Revise que sea la misma clave del anfitrión.');
   else if(st==='notfound')notify('No se encontró la sala '+pin+'. Revise el PIN y que el anfitrión tenga el juego abierto.')}});
  renderConn();
 }
 function showLan(){modal('Jugar en red local','<p>El modo LAN permite hasta 30 jugadores sin Internet. El servidor es el anfitrión de la partida.</p><ol><li>Descargue y extraiga el paquete en una computadora con Node.js instalado.</li><li>Abra una terminal en la carpeta y ejecute <code>node server.cjs</code>.</li><li>Abra la dirección WiFi que se muestra en la terminal en todos los celulares. Entre primero desde el dispositivo anfitrión.</li></ol><a class="primary" href="loteria-lan.zip" download>Descargar versión LAN (.zip)</a><p>La versión web publicada funciona en modo individual. La APK con servidor Android nativo es una fase posterior.</p>')}
 $('roomBtn').onclick=room;$('playersBtn').onclick=room;$('lanBtn').onclick=room;document.querySelector('.close').onclick=close;
 const joinLan=()=>api({type:'join',name:'Jugador '+Math.floor(Math.random()*90+10)});
-async function poll(){if(busy)return;try{const r=await fetch('/api/state',{cache:'no-store',headers:{'X-Player-Id':id}});if(r.status===404||r.status===403){state=await joinLan();render();notify('Reconectado a la sala LAN');return}if(r.ok){let next=await r.json();if(next.revision!==state.revision&&!busy){state=next;render()}}}catch(e){notify('Conexión LAN interrumpida; intentando reconectar.')}}
+async function poll(){if(busy)return;try{const r=await fetch('/api/state',{cache:'no-store',headers:{'X-Player-Id':id,'X-Game-Key':Access.key()}});if(r.status===404||r.status===403){state=await joinLan();render();notify('Reconectado a la sala LAN');return}if(r.ok){let next=await r.json();if(next.revision!==state.revision&&!busy){state=next;render()}}}catch(e){notify('Conexión LAN interrumpida; intentando reconectar.')}}
 async function init(){
  try{const r=await fetch('/api/lan',{cache:'no-store'});if(r.ok&&(await r.json()).lan){net='server';lan=true;state=await joinLan();render();setInterval(poll,1000);return}}catch(e){}
  const pin=(new URLSearchParams(location.search).get('sala')||'').replace(/\D/g,'');
@@ -139,7 +140,9 @@ async function init(){
   if(!saved||saved.pin!==pin||sessionStorage.getItem('loteriaHostPin')!==pin)return joinRoom(pin)}
  // Auto-resume only in the tab that created the room (survives reload); other tabs offer it in the room dialog.
  try{const saved=JSON.parse(localStorage.getItem('loteriaHost'));if(saved&&saved.full&&saved.pin&&sessionStorage.getItem('loteriaHostPin')===saved.pin){full=Lottery.migrate(saved.full);id=saved.id;sessionStorage.setItem('loteriaId',id);startHost(saved.pin,true);notify('Sala '+saved.pin+' recuperada');return}}catch(e){}
- render()}init();
+ render()}
+// The family key screen comes first; nothing connects until it's unlocked.
+Access.gate().then(init);
 
 $("deckBtn").onclick=()=>state.game==='bingo'?modal('Tablero de 75 números',Items.board75(state.drawn)):modal("Baraja completa · 54 cartas",'<div class="modal-history gallery">'+DECK.map(c=>card(c)).join("")+'</div>');
 
@@ -331,7 +334,7 @@ let pauseAnchor=0,pauseElapsed=0,resumeAuto=false;
 const fmtTime=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 $('hvPause').onclick=()=>{
  if(state.paused)return act({type:'resume'});
- modal('⏸ Pausar juego','<p>Se detienen las cartas, las rifas y el botón para cantar. Todos verán el aviso en su pantalla.</p><label for="pauseMsg">Mensaje (opcional)</label><input id="pauseMsg" maxlength="80" placeholder="Volvemos después de la cena 🍗"><button class="primary" id="pauseGo">Pausar</button>');
+ modal('⏸ Pausar juego','<p>Se detienen las cartas, las rifas y el botón para cantar. Todos verán el aviso en su pantalla.</p><label for="pauseMsg">Mensaje (opcional)</label><input id="pauseMsg" maxlength="80" placeholder="Volvemos después de la cena"><button class="primary" id="pauseGo">Pausar</button>');
  const go=()=>{resumeAuto=!!auto;stopAuto();close();act({type:'pause',msg:$('pauseMsg').value})};$('pauseGo').onclick=go;$('pauseMsg').onkeydown=e=>{if(e.key==='Enter')go()}};
 function renderPause(){
  const p=state.paused,ov=$('pauseOverlay');$('hvPause').textContent=p?'▶ Reanudar juego':'⏸ Pausar juego';

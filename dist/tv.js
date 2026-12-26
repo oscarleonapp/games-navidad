@@ -52,12 +52,12 @@ async function init(){
  const pin=(new URLSearchParams(location.search).get('sala')||'').replace(/\D/g,'');
  if(pin.length===6&&typeof P2P!=='undefined'&&P2P.available()){
   $('tvRound').textContent='Conectando a la sala '+pin+'…';
-  P2P.watch(pin,{onState:d=>{const{room:r,...v}=d;room=r||null;state=v;render()},onStatus:st=>{if(st!=='open'&&!state)$('tvRound').textContent=st==='notfound'?'No se encontró la sala '+pin+': revise que el anfitrión la tenga abierta':'Conectando a la sala '+pin+'…'}});
+  P2P.watch(pin,{onState:d=>{const{room:r,...v}=d;room=r||null;state=v;render()},onStatus:st=>{if(st==='denied')$('tvRound').textContent='La sala rechazó la clave de esta pantalla';else if(st!=='open'&&!state)$('tvRound').textContent=st==='notfound'?'No se encontró la sala '+pin+': revise que el anfitrión la tenga abierta':'Conectando a la sala '+pin+'…'}});
   return}
  try{const r=await fetch('api/lan',{cache:'no-store'});if(r.ok&&(await r.json()).lan){
-  const poll=async()=>{try{const r=await fetch('api/tv',{cache:'no-store'});if(r.ok){const next=await r.json();if(!state||next.revision!==state.revision){state=next;render()}}}catch(e){}};
+  const poll=async()=>{try{const r=await fetch('api/tv',{cache:'no-store',headers:{'X-Game-Key':Access.key()}});if(r.ok){const next=await r.json();if(!state||next.revision!==state.revision){state=next;render()}}}catch(e){}};
   poll();setInterval(poll,1000);return}}catch(e){}
  // Local mode: the host tab broadcasts its public view on every change.
  if('BroadcastChannel'in window){const ch=new BroadcastChannel('loteria-tv');ch.onmessage=e=>{const d=e.data;if(!d||d.type==='hello')return;const{room:r,...v}=d;room=r||null;state=v;render()};ch.postMessage({type:'hello'})}
 }
-init();
+Access.gate().then(init);

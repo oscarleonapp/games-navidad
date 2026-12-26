@@ -23,6 +23,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Family key fingerprint (from the GAME_KEY secret)
+        env:
+          GAME_KEY: ${{ secrets.GAME_KEY }}
+        run: node scripts/access.cjs
       - name: Stamp build version (cache busting)
         run: sed -i "s/__BUILD__/${GITHUB_SHA::7}/g" dist/*.html dist/sw.js
       - uses: actions/upload-pages-artifact@v3

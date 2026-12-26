@@ -131,3 +131,19 @@ body.host-mode .game{display:none}
 .pause-box p,.finish-box p{color:#56665a;margin:8px 0}.finish-box .hv-table{margin:12px 0;text-align:left}.finish-box tr.me td{background:#fff6df}
 .carry-note{background:#f6d77f;border-radius:10px;padding:10px;color:#3d2d22!important}
 .finish-box .prize-history{text-align:left}.secondary.danger{color:#b64d3a;border-color:#e0a192}.hv-note{font-size:12px;color:var(--muted);margin-top:8px}
+
+/* Íconos Lucide en línea */
+.ic{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none;display:inline-block}
+button .ic{margin-right:.15em}
+.win-icon .ic,.pause-icon .ic{width:64px;height:64px;color:#c79a3c}.pause-icon{color:#c79a3c}
+.vote-choice span .ic{width:54px;height:54px;color:#b64d3a}.vote-choice span{line-height:1}
+.ghost .ic{width:20px;height:20px;margin:0}.square .ic{margin:0}
+.prize .amount .ic{color:#c79a3c}.score .ic{width:1em;height:1em;color:#c79a3c}
+.hv-table th .ic{color:#c79a3c}
+.credit{color:var(--green);font-weight:800;letter-spacing:.5px;text-decoration:none;border-bottom:1px solid #dca748}.credit:hover{color:#b64d3a}
+
+.lock-overlay{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 30% 20%,#1d4a3e,#0c2620 70%);display:flex;align-items:center;justify-content:center;padding:16px}
+.lock-box{background:#fffaf0;border-radius:18px;padding:28px;max-width:380px;width:100%;text-align:center;box-shadow:0 15px 70px #0008}
+.lock-icon .ic{width:52px;height:52px;color:#c79a3c}.lock-box h2{font:700 28px Georgia,serif;margin:6px 0}.lock-box p{color:#56665a;margin:8px 0}
+.lock-box input{display:block;width:100%;border:1px solid var(--line);padding:12px;border-radius:9px;font-size:17px;margin:12px 0;text-align:center}
+.lock-box .primary{width:100%;justify-content:center}.lock-err{color:#b64d3a!important;font-weight:700}

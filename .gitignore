@@ -1,3 +1,4 @@
 .loteria-sala.json
 .loteria-sala.json.tmp
 node_modules/
+.env

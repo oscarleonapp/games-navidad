@@ -1,7 +1,7 @@
 // Regenerates dist/loteria-lan.zip (README, server.cjs, dist/) using only Node built-ins.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
 const out=path.join(__dirname,'dist','loteria-lan.zip');
-const files=['README.md','server.cjs'];
+const files=['README.md','server.cjs','.env.example','scripts/access.cjs'];
 (function walk(d){for(const f of fs.readdirSync(d)){const p=path.join(d,f);if(fs.statSync(p).isDirectory())walk(p);else if(p!==out)files.push(path.relative(__dirname,p))}})(path.join(__dirname,'dist'));
 const crcT=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
 const crc=b=>{let c=~0;for(const x of b)c=crcT[(c^x)&255]^(c>>>8);return(~c)>>>0};

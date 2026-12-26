@@ -1,5 +1,9 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'), engine=require('./dist/engine.js');
+const crypto=require('node:crypto'),{loadEnv}=require('./scripts/access.cjs');loadEnv();
 const root=path.join(__dirname,'dist'),port=Number(process.env.PORT)||8787;let state;
+// Family key from .env (GAME_KEY). Compared through SHA-256 digests with timingSafeEqual (no early-exit timing leak).
+const GAME_KEY=process.env.GAME_KEY||'',digest=v=>crypto.createHash('sha256').update(String(v||'')).digest();
+const keyOk=req=>!GAME_KEY||crypto.timingSafeEqual(digest(req.headers['x-game-key']),digest(GAME_KEY));
 // Persist the room so a restart keeps the same host (and the round) instead of handing the room to whoever rejoins first.
 const saveFile=process.env.STATE_FILE||path.join(__dirname,'.loteria-sala.json');
 try{const s=JSON.parse(fs.readFileSync(saveFile,'utf8'));if(s&&typeof s.host==='string'&&Array.isArray(s.players)&&s.players.some(p=>p.id===s.host)&&Array.isArray(s.drawn)&&Array.isArray(s.remaining)&&engine.patterns[s.mode]){state=engine.migrate(s);console.log('Sala restaurada: ronda '+s.round+', '+s.players.length+' jugadores.')}}catch(e){}
@@ -11,6 +15,10 @@ const validId=id=>typeof id==='string'&&id.length>=8&&id.length<=100;
 const server=http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');
  if(u.pathname==='/api/lan')return send(res,200,{lan:true});
+ // access.js is generated per server: {server:true} makes the page ask for the key and check it here.
+ if(u.pathname==='/access.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});return res.end('const ACCESS='+(GAME_KEY?'{server:true}':'null')+';\n')}
+ if(u.pathname==='/api/check')return keyOk(req)?send(res,200,{ok:true}):send(res,401,{error:'Clave incorrecta'});
+ if(u.pathname.startsWith('/api/')&&!keyOk(req))return send(res,401,{error:'Clave incorrecta'});
  // TV screen: public spectator view (no player's board, no host-only data). Viewing with an empty id matches nobody.
  if(u.pathname==='/api/tv')return state?send(res,200,engine.view(state,'')):send(res,404,{error:'Sala no iniciada'});
  if(u.pathname==='/api/state'){const id=req.headers['x-player-id'];if(!state)return send(res,404,{error:'Sala no iniciada'});if(!validId(id)||!state.players.some(p=>p.id===id))return send(res,403,{error:'Debe entrar a la sala'});return send(res,200,engine.view(state,id))}
