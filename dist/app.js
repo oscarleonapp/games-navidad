@@ -6,7 +6,7 @@ const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 function notify(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3300)}
 const card=(c,o)=>Items.card(c,o);
 function speak(text){if(!voiceOn||!text||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-GT';let voices=speechSynthesis.getVoices();let v=voices.find(v=>v.voiceURI===voiceURI)||voices.find(v=>/es[-_]GT/i.test(v.lang))||voices.find(v=>/es[-_]MX/i.test(v.lang))||voices.find(v=>v.lang.startsWith('es'));if(v)u.voice=v;u.rate=.92;u.pitch=1.04;speechSynthesis.speak(u)}catch(e){}}
-function stopAuto(){clearInterval(auto);auto=null;$('autoBtn').textContent='▶ Auto'}
+function stopAuto(){clearInterval(auto);auto=null;$('autoBtn').textContent='▶ Auto';$('hvAuto').textContent='▶ Auto'}
 function modal(title,html){if(!$('claimOverlay').hidden)return;$('modalTitle').textContent=title;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
 function close(){if($('modal').open)$('modal').close()}
 function render(){
@@ -43,7 +43,7 @@ $('game').innerHTML=Object.entries(Lottery.games).map(([v,n])=>'<option value="'
 $('mode').innerHTML=Object.entries(Lottery.modes).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');$('mode').onchange=e=>act({type:'mode',mode:e.target.value});
 $('drawBtn').onclick=()=>{const a=state.alert;if(a&&a.away<=1&&!confirm(a.name+' está a '+a.away+' '+unit(a.away)+' de ganar y quedan '+a.pending+' rifa(s) pendiente(s). Si la ronda termina, pasan acumuladas a la siguiente. ¿Sacar carta de todos modos?'))return;act({type:'draw'})};$('repeatBtn').onclick=()=>{if(!voiceOn){voiceOn=true;localStorage.setItem('loteriaVoice','on')}speak(Items.speech(state.game||'loteria',state.drawn.at(-1)))};
 $('shuffle').onclick=()=>act({type:'reshuffle'});$('claim').onclick=()=>act({type:'claim'});$('newRound').onclick=()=>{if(state.drawn.length&&!state.winner&&!confirm('¿Finalizar esta ronda y repartir nuevos cartones? Los premios no entregados pasan acumulados a la siguiente ronda.'))return;stopAuto();act({type:'reset'})};
-function startAuto(){if(auto){stopAuto();return}if(state.drawn.length===0)act({type:'draw'});$('autoBtn').textContent='Ⅱ Pausar';auto=setInterval(()=>tryDraw(5),Number($('interval').value)*1000)}
+function startAuto(){if(auto){stopAuto();return}if(state.drawn.length===0)act({type:'draw'});$('autoBtn').textContent='Ⅱ Pausar';$('hvAuto').textContent='Ⅱ Pausar';auto=setInterval(()=>tryDraw(5),Number($('interval').value)*1000)}
 // If another request is in flight, retry shortly instead of silently skipping this draw.
 async function tryDraw(left){if(!auto)return;if(!(await act({type:'draw'}))&&left>0)setTimeout(()=>tryDraw(left-1),300)}
 $('autoBtn').onclick=startAuto;$('interval').onchange=()=>{if(auto){stopAuto();startAuto()}};
@@ -245,7 +245,7 @@ function renderHost(){
  if($('hvCurrent').dataset.k!==game+':'+last){$('hvCurrent').dataset.k=game+':'+last;$('hvCurrent').innerHTML=last?Items.item(game,last):Items.back(game)}
  $('hvCaption').textContent=last?Items.caption(game,last):'Pulse «Sacar» para empezar la ronda.';
  $('hvDraw').disabled=ended;$('hvDraw').textContent=ended?'Ronda finalizada':game==='bingo'?'Sacar bola ✦':'Sacar carta ✦';$('hvAuto').disabled=ended;$('hvAuto').textContent=auto?'Ⅱ Pausar':'▶ Auto';$('hvRepeat').disabled=!last;$('hvInterval').value=$('interval').value;
- $('hvHistory').innerHTML=game==='bingo'?Items.board75(state.drawn):[...state.drawn].reverse().slice(0,10).map(c=>Items.item(game,c)).join('');
+ $('hvHistory').classList.toggle('bingo',game==='bingo');$('hvHistory').innerHTML=game==='bingo'?'<div class="hv-recent">'+[...state.drawn].reverse().slice(0,5).map(c=>Items.ball(c)).join('')+'</div>'+Items.board75(state.drawn):[...state.drawn].reverse().slice(0,10).map(c=>Items.item(game,c)).join('');
  $('hvAlert').hidden=!(a&&a.away<=2);if(a&&a.away<=2)$('hvAlert').innerHTML='⚠ <b>'+safe(a.name)+'</b> está a '+(a.away?a.away+' '+unit(a.away):'0 '+unit(0)+' (puede cantar ya)')+' de ganar. Quedan <b>'+a.pending+'</b> rifa(s): hágalas ahora o pasarán acumuladas.';
  // Room box: PIN + QR so people can join straight from the laptop screen.
  const roomKey=net+':'+(sala?sala.pin+sala.status:'')+':'+(savedHost()?savedHost().pin:'');
@@ -265,14 +265,17 @@ let voteShown='';
 function votePhase(v){return !v?'':v.open?(state.me&&!v.myVote?'ask':'wait'):v.result?'result':''}
 const voteBars=v=>'<div class="vote-bars">'+Object.entries(Lottery.games).map(([g,n])=>{const c=v.result?v.result.counts[g]:v.counts[g],t=Math.max(1,v.voted||Object.values(v.counts).reduce((a,b)=>a+b,0));return '<div class="vote-bar'+(v.result&&v.result.game===g?' win':'')+'"><span>'+GAME_ICON[g]+' '+n+'</span><div><i style="width:'+(c/t*100)+'%"></i></div><b>'+c+'</b></div>'}).join('')+'</div>';
 function voteModal(v,phase){
- if(phase==='ask'){modal('🗳 ¿Qué jugamos?','<p style="text-align:center">Vote por el juego de esta ronda:</p><div class="vote-choices">'+Object.entries(Lottery.games).map(([g,n])=>'<button class="vote-choice" data-vote="'+g+'"><span>'+GAME_ICON[g]+'</span>'+n+'</button>').join('')+'</div>');
+ if(phase==='ask'){modal('🗳 ¿Qué jugamos?','<div class="vote-timer" data-vote-timer></div><p style="text-align:center">Vote por el juego de esta ronda:</p><div class="vote-choices">'+Object.entries(Lottery.games).map(([g,n])=>'<button class="vote-choice" data-vote="'+g+'"><span>'+GAME_ICON[g]+'</span>'+n+'</button>').join('')+'</div>');
   $('modalBody').onclick=e=>{const b=e.target.closest('[data-vote]');if(b){$('modalBody').onclick=null;act({type:'vote',game:b.dataset.vote})}}}
- else if(phase==='wait'){modal('🗳 ¿Qué jugamos?',(v.myVote?'<p style="text-align:center">Usted votó por <b>'+Lottery.games[v.myVote]+'</b>.</p>':'')+'<div id="voteLive">'+voteBars(v)+'</div><p style="text-align:center" id="voteCount">'+v.voted+' de '+v.total+' han votado</p>'+(state.isHost?'<button class="primary" id="voteClose">Cerrar votación</button><button class="secondary full" id="voteCancel">Cancelar votación</button>':'<p style="text-align:center"><small>Se cierra sola cuando voten todos.</small></p>'));
+ else if(phase==='wait'){modal('🗳 ¿Qué jugamos?','<div class="vote-timer" data-vote-timer></div>'+(v.myVote?'<p style="text-align:center">Usted votó por <b>'+Lottery.games[v.myVote]+'</b>.</p>':'')+'<div id="voteLive">'+voteBars(v)+'</div><p style="text-align:center" id="voteCount">'+v.voted+' de '+v.total+' han votado</p>'+(state.isHost?'<button class="primary" id="voteClose">Cerrar votación</button><button class="secondary full" id="voteCancel">Cancelar votación</button>':'<p style="text-align:center"><small>Se cierra sola cuando voten todos o al terminar el tiempo.</small></p>'));
   if($('voteClose'))$('voteClose').onclick=()=>act({type:'voteClose'});if($('voteCancel'))$('voteCancel').onclick=()=>{close();act({type:'voteCancel'})}}
- else if(phase==='result'){const r=v.result;modal('🗳 Resultado','<div class="win-icon">'+GAME_ICON[r.game]+'</div><div class="win">¡Jugamos '+Lottery.games[r.game]+'!</div>'+(r.tie?'<p style="text-align:center">Hubo empate y se sorteó.</p>':'')+voteBars(v)+'<button class="primary" id="voteOk">¡A jugar!</button>');$('voteOk').onclick=close;if(ready)confetti(80)}
+ else if(phase==='result'){const r=v.result;modal('🗳 Resultado','<div class="win-icon">'+GAME_ICON[r.game]+'</div><div class="win">¡Jugamos '+Lottery.games[r.game]+'!</div>'+(r.none?'<p style="text-align:center">Nadie votó a tiempo: seguimos con este juego.</p>':r.tie?'<p style="text-align:center">Hubo empate y se sorteó.</p>':'')+voteBars(v)+(canHost()&&!state.drawn.length?'<p class="vote-timer" id="autoStartMsg">La ronda empieza sola en <b id="autoStartLeft">5</b> s…</p><button class="primary" id="voteGo">Empezar ya</button><button class="secondary full" id="voteNoStart">No empezar todavía</button>':'<button class="primary" id="voteOk">¡A jugar!</button>'));
+  if($('voteOk'))$('voteOk').onclick=close;if($('voteGo'))$('voteGo').onclick=()=>startRoundNow(v.seq);if($('voteNoStart'))$('voteNoStart').onclick=()=>{autoStart=null;close()};
+  if(canHost()&&!state.drawn.length&&autoStartSeq!==v.seq){autoStartSeq=v.seq;autoStart={seq:v.seq,at:Date.now()+5000}}
+  if(ready)confetti(80)}
 }
 function renderVote(){
- const v=state.vote,phase=votePhase(v),host=canHost(),before=!state.drawn.length,open=v&&v.open;
+ const v=state.vote,phase=votePhase(v),host=canHost(),before=!state.drawn.length,open=v&&v.open;if(open)voteAnchor=Date.now();
  $('voteBtn').hidden=!(lan&&host&&before);$('voteBtn').textContent=open?'🗳 Votación abierta ('+v.voted+'/'+v.total+')':'🗳 Votar juego';
  $('hvVote').hidden=!(lan&&before);$('hvVote').textContent=open?'🗳 Votación abierta: '+v.voted+' de '+v.total+' — ver':'🗳 Que voten: ¿Lotería o Bingo?';
  if(phase==='wait'&&$('voteLive')){$('voteLive').innerHTML=voteBars(v);$('voteCount').textContent=v.voted+' de '+v.total+' han votado'}
@@ -281,3 +284,16 @@ function renderVote(){
 }
 const openVote=()=>{const v=state.vote;if(v&&v.open)return voteModal(v,votePhase(v));if(!state.players.length)return notify('Todavía no hay jugadores en la sala');act({type:'voteStart'})};
 $('voteBtn').onclick=openVote;$('hvVote').onclick=openVote;
+
+// Vote countdown (1 minute) and automatic round start. `left` is a duration from whoever runs the engine, so it
+// works even if phones' clocks disagree; it's re-anchored each time a new view arrives.
+let voteAnchor=0,voteClosing=0,autoStart=null,autoStartSeq=0;
+const voteLeft=()=>{const v=state.vote;return v&&v.open?Math.max(0,v.left-(Date.now()-voteAnchor)):0};
+function startRoundNow(seq){autoStart=null;close();if(state.drawn.length||!canHost())return;if(!auto)startAuto()}
+setInterval(()=>{
+ const v=state.vote;
+ if(v&&v.open){const ms=voteLeft(),sec=Math.ceil(ms/1000);document.querySelectorAll('[data-vote-timer]').forEach(el=>{el.innerHTML='⏱ <b>'+sec+'</b> s para votar';el.classList.toggle('hot',sec<=10)});
+  // The host (or the device running the engine) closes the vote when time is up.
+  if(canHost()&&ms<=0&&Date.now()-voteClosing>3000){voteClosing=Date.now();act({type:'voteClose'})}}
+ if(autoStart){const left=Math.ceil((autoStart.at-Date.now())/1000);if($('autoStartLeft'))$('autoStartLeft').textContent=Math.max(0,left);if(left<=0){const seq=autoStart.seq;autoStart=null;startRoundNow(seq)}}
+},250);

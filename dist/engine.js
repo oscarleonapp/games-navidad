@@ -61,6 +61,8 @@ function setGame(s,game){s.game=game;s.remaining=shuffle(GAMES[game].pool);s.pla
 // Game vote: most votes wins; a tie is broken at random (CSPRNG) among the tied games.
 function closeVote(s){
  const v=s.vote,counts=Object.fromEntries(Object.keys(GAMES).map(g=>[g,0]));Object.values(v.votes).forEach(g=>counts[g]++);
+ // Nobody voted before time ran out: keep the current game.
+ if(!Object.keys(v.votes).length){v.open=false;v.result={game:s.game,counts,tie:false,none:true};return}
  const max=Math.max(...Object.values(counts)),top=Object.keys(counts).filter(g=>counts[g]===max),game=top[randInt(top.length)-1];
  v.open=false;v.result={game,counts,tie:top.length>1};if(game!==s.game)setGame(s,game);
 }
@@ -80,8 +82,8 @@ else if(a.type==='reshuffle'){if(s.drawn.length)throw Error('La ronda ya comenz�
 else if(!host)throw Error('Solo el anfitrión puede hacerlo');
 else if(a.type==='draw'){if(s.winner||!s.remaining.length)throw Error('La ronda terminó');if(s.vote&&s.vote.open)throw Error('Cierre la votación antes de sacar');if(!s.drawn.length)s.potPlayers=s.players.length;s.drawn.push(s.remaining.pop())}
 else if(a.type==='game'){if(s.drawn.length)throw Error('Cambie el juego antes de empezar la ronda');if(!GAMES[a.game])throw Error('Juego desconocido');setGame(s,a.game)}
-else if(a.type==='voteStart'){if(s.drawn.length)throw Error('La votación se hace antes de sacar la primera carta');if(s.vote&&s.vote.open)throw Error('Ya hay una votación abierta');if(!s.players.length)throw Error('Todavía no hay jugadores');s.voteSeq=(s.voteSeq||0)+1;s.vote={seq:s.voteSeq,open:true,votes:{},result:null}}
-else if(a.type==='voteClose'){if(!s.vote||!s.vote.open)throw Error('No hay una votación abierta');if(!Object.keys(s.vote.votes).length)throw Error('Nadie ha votado todavía');closeVote(s)}
+else if(a.type==='voteStart'){if(s.drawn.length)throw Error('La votación se hace antes de sacar la primera carta');if(s.vote&&s.vote.open)throw Error('Ya hay una votación abierta');if(!s.players.length)throw Error('Todavía no hay jugadores');const secs=Math.min(300,Math.max(15,Number(a.seconds)||60));s.voteSeq=(s.voteSeq||0)+1;s.vote={seq:s.voteSeq,open:true,votes:{},result:null,endsAt:Date.now()+secs*1000}}
+else if(a.type==='voteClose'){if(!s.vote||!s.vote.open)throw Error('No hay una votación abierta');if(!Object.keys(s.vote.votes).length&&Date.now()<(s.vote.endsAt||0))throw Error('Nadie ha votado todavía');closeVote(s)}
 else if(a.type==='voteCancel'){if(!s.vote||!s.vote.open)throw Error('No hay una votación abierta');s.vote=null}
 else if(a.type==='hostPlays'){if(s.drawn.length)throw Error('Cámbielo antes de empezar la ronda');if(a.on&&!p){if(s.players.length>=30)throw Error('Sala llena');s.players.unshift(makePlayer(id,'Anfitrión',s.game))}else if(!a.on&&p){s.players=s.players.filter(x=>x!==p);if(s.guess&&s.guess.open)delete s.guess.answers[id]}}
 else if(a.type==='mode'){if(s.drawn.length||!patterns[a.mode])throw Error('Cambie la modalidad antes de empezar');s.mode=a.mode}
@@ -124,7 +126,7 @@ winner:s.winner&&{name:s.winner.name,isMe:s.winner.id===id,amount:s.prizes.find(
 me:me?{name:me.name,board:[...me.board],marks:[...me.marks],wins:me.wins,prizes:me.prizes,earned:me.earned}:null,
 config:{fee:s.config.feeCents,currency:s.config.currency,split:{...s.config.split}},
 pot:{cents:potCents(s),players:potPlayers(s),locked:s.potPlayers!=null},
-vote:s.vote&&(v=>({seq:v.seq,open:v.open,counts:Object.fromEntries(Object.keys(GAMES).map(g=>[g,Object.values(v.votes).filter(x=>x===g).length])),voted:Object.keys(v.votes).length,total:s.players.length,myVote:v.votes[id]??null,result:v.result}))(s.vote),
+vote:s.vote&&(v=>({seq:v.seq,open:v.open,counts:Object.fromEntries(Object.keys(GAMES).map(g=>[g,Object.values(v.votes).filter(x=>x===g).length])),voted:Object.keys(v.votes).length,total:s.players.length,myVote:v.votes[id]??null,left:v.open?Math.max(0,(v.endsAt||0)-Date.now()):0,result:v.result}))(s.vote),
 prizes,alert,history:s.history.slice(-12).reverse(),
 guess:q&&{seq:q.seq,max:q.max,open:q.open,answered:Object.keys(q.answers).length,total:s.players.length,myNumber:q.answers[id]??null,prize:q.result?q.result.label:(s.prizes.find(x=>x.key===q.prize)||{}).label,
  result:q.result&&{number:q.result.number,label:q.result.label,kind:q.result.kind,amount:q.result.amount,each:q.result.each,rolled:q.result.rolled,answers:q.result.answers,winners:q.result.winners.map(w=>({name:w.name,isMe:w.id===id}))}},

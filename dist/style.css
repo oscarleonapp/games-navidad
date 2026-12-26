@@ -114,3 +114,7 @@ body.host-mode .game{display:none}
 .vote-choice{border:3px solid #e3d6b4;border-radius:16px;background:#fffdf6;padding:18px 8px;font:700 24px Georgia,serif;color:#173e35;display:flex;flex-direction:column;align-items:center;gap:6px}.vote-choice span{font-size:54px;line-height:1}.vote-choice:hover{border-color:#dca748;background:#fff6df}
 .vote-bars{display:grid;gap:8px;margin:12px 0}.vote-bar{display:grid;grid-template-columns:110px 1fr 30px;align-items:center;gap:8px;font-weight:700}.vote-bar div{height:16px;background:#efe7d4;border-radius:9px;overflow:hidden}.vote-bar i{display:block;height:100%;background:#dca748;transition:width .3s}.vote-bar.win i{background:#2e8b57}.vote-bar b{text-align:right}
 #hvVote{margin-top:12px;justify-content:center}#hvVote[hidden],#voteBtn[hidden]{display:none}
+
+.vote-timer{text-align:center;font-size:15px;color:#56665a;margin:4px 0 6px}.vote-timer b{font:700 22px Georgia,serif;color:#173e35}.vote-timer.hot b{color:#b64d3a}
+.hv-history.bingo{display:block}.hv-recent{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px}.hv-recent .ball{font-size:12px}
+.hv-caller .b75-row{grid-template-columns:22px repeat(15,minmax(0,1fr));gap:2px}.hv-caller .b75-row b{font-size:12px;padding:2px 0}.hv-caller .b75-row span{font-size:10px;padding:3px 0;border-radius:4px}
