@@ -5,7 +5,7 @@ Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustracio
 1. Abra https://oscarleonapp.github.io/games-navidad/ en la computadora del anfitrión (Chrome o Edge recomendado).
 2. Pulse **👥 Jugar con otros** → **Crear sala**. Aparecen un **PIN de 6 dígitos** y un **código QR**.
 3. Cada jugador escanea el QR con su celular, o abre la página y escribe el PIN. Cada quien usa su propio internet (WiFi o datos).
-4. Pulse **📺** para enviar la pantalla de juego a la TV por Chromecast; la TV también muestra el PIN y el QR.
+4. Pulse **📺** para la pantalla de la TV. Lo más fácil: abra la dirección que muestra (`tv.html?sala=PIN`) en el **navegador de la TV** o en otra computadora conectada a la TV; se une a la sala como espectador. Desde Chrome o Edge en una computadora también puede enviarla por **Chromecast** (Android y iPhone no permiten enviar páginas al Chromecast; en Android use *Transmitir pantalla*). La TV muestra el PIN y el QR para que otros entren.
 
 La partida corre en la pestaña del anfitrión: manténgala abierta y la computadora sin suspender. Si se recarga, la sala se recupera con el mismo PIN y los jugadores se reconectan solos. La conexión entre dispositivos es directa (WebRTC); el servicio gratuito de PeerJS solo se usa para presentarlos. Con datos móviles, algunas operadoras bloquean conexiones directas: si un celular no logra entrar, que se conecte al WiFi.
 

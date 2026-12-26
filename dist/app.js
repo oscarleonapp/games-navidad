@@ -38,7 +38,7 @@ async function act(action){if(busy)return false;busy=true;try{
  if(net==='server')state=await api(action);else if(net==='guest')state=await P2P.send(action);else{Lottery.update(full,id,action);changed()}
  render()}catch(e){notify(e.message)}finally{busy=false}return true}
 const holdsState=()=>net!=='server'&&net!=='guest';
-function changed(){state=Lottery.view(full,id);if(net==='host'){saveHost();P2P.broadcast(pid=>Lottery.view(full,pid))}}
+function changed(){state=Lottery.view(full,id);if(net==='host'){saveHost();P2P.broadcast(pid=>pid?Lottery.view(full,pid):tvPayload())}}
 $('board').addEventListener('click',e=>{let b=e.target.closest('[data-card]');if(b)act({type:'mark',card:Number(b.dataset.card)})});
 $('mode').innerHTML=Object.entries(Lottery.modes).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');$('mode').onchange=e=>act({type:'mode',mode:e.target.value});
 $('drawBtn').onclick=()=>{const a=state.alert;if(a&&a.away<=1&&!confirm(a.name+' está a '+a.away+' carta de ganar y quedan '+a.pending+' rifa(s) pendiente(s). Si la ronda termina, pasan acumuladas a la siguiente. ¿Sacar carta de todos modos?'))return;act({type:'draw'})};$('repeatBtn').onclick=()=>{if(!voiceOn){voiceOn=true;localStorage.setItem('loteriaVoice','on')}speak(C(state.drawn.at(-1)))};
@@ -86,13 +86,15 @@ document.addEventListener('visibilitychange',()=>{if(net==='host')keepAwake()});
 function startHost(pin,resume){
  if(!P2P.available())return notify('No se pudo cargar el módulo de salas; revise su conexión');
  net='host';lan=true;sala={pin,status:'connecting'};sessionStorage.setItem('loteriaHostPin',pin);
- P2P.host(pin,{onAction:(pid,a)=>{Lottery.update(full,pid,a);changed();render()},viewFor:pid=>Lottery.view(full,pid),
+ P2P.host(pin,{onAction:(pid,a)=>{Lottery.update(full,pid,a);changed();render()},viewFor:pid=>pid?Lottery.view(full,pid):tvPayload(),
   onStatus:st=>{
    // A fresh room whose PIN is taken just picks another; a resumed one waits for the old tab's registration to expire.
    if(st==='taken'&&!resume)return startHost(P2P.newPin());
    if(st==='taken')setTimeout(()=>{if(net==='host'&&sala.pin===pin)startHost(pin,true)},5000);
    sala.status=st;renderConn();if(st==='open'&&!resume&&!$('modal').open)room()}});
  changed();keepAwake();render();
+ // Cast the room's spectator URL, so the Chromecast connects to the room itself.
+ if(tvRequest){try{tvRequest=new PresentationRequest([tvUrl()]);navigator.presentation.defaultRequest=tvRequest}catch(e){}}
 }
 function joinRoom(pin){
  if(!P2P.available())return notify('No se pudo cargar el módulo de salas; revise su conexión');
@@ -191,14 +193,21 @@ function confetti(n){
 const tvChannel='BroadcastChannel'in window?new BroadcastChannel('loteria-tv'):null;
 const tvPayload=()=>({...Lottery.view(full,''),room:net==='host'&&sala?{pin:sala.pin,url:joinUrl(sala.pin)}:null});
 if(tvChannel)tvChannel.onmessage=e=>{if(e.data&&e.data.type==='hello'&&holdsState())tvChannel.postMessage(tvPayload())};
-const tvUrl=()=>new URL('tv.html',location.href).href;
+const tvUrl=()=>new URL('tv.html',location.href).href+(net==='host'&&sala?'?sala='+sala.pin:'');
 // Presentation API: Chrome renders tv.html itself and streams it to the Chromecast (no Google Cast app to register).
 // It needs a secure context: https (GitHub Pages) or http://localhost, not http://192.168.x.x.
 let tvRequest=null;
 if('PresentationRequest'in window&&isSecureContext){try{tvRequest=new PresentationRequest([tvUrl()]);navigator.presentation.defaultRequest=tvRequest}catch(e){tvRequest=null}}
+const isAndroid=/Android/i.test(navigator.userAgent),isIOS=/iPhone|iPad/i.test(navigator.userAgent);
 $('tvBtn').onclick=()=>{
- const canCast=!!tvRequest,why=!('PresentationRequest'in window)?'Este navegador no permite enviar a Chromecast desde la página (Chrome y Edge sí; en Brave active <b>brave://settings/extensions → Media Router</b>).':!isSecureContext?'Para enviar desde aquí, abra el juego en esta computadora con <b>http://localhost:'+location.port+'</b> (la dirección con números de red no lo permite).':'';
- modal('📺 Pantalla para la TV','<p>Muestra en grande la carta cantada, las cartas que ya salieron, la bolsa, los premios, los jugadores, las rifas y el ganador.</p>'+(canCast?'<button class="primary" id="tvCast">Enviar a la TV (Chromecast)</button>':'<p>'+why+'</p>')+'<button class="secondary full" id="tvOpen">Abrir pantalla TV en otra ventana</button><p><small>Otra opción: abra la pantalla TV, póngala en pantalla completa (F11) y use el menú del navegador <b>⋮ → Enviar… → Enviar pestaña</b>.'+(net==='server'?'':' Mantenga abierta también esta pestaña: la TV recibe la partida desde aquí.')+'</small></p>');
+ const canCast=!!tvRequest&&!isAndroid&&!isIOS,room=net==='host'&&sala;
+ let html='<p>Muestra en grande la carta cantada, las cartas que salieron, la bolsa, los premios, los jugadores, las rifas y el ganador.</p>';
+ if(room)html+='<p><b>Opción 1 · En el navegador de la TV</b> (o en otra computadora): abra esta dirección o escanee el código. Se conecta sola a la sala '+sala.pin+', sin cables.</p><div class="room-qr">'+qrSvg(tvUrl())+'</div><input id="tvLink" readonly value="'+safe(tvUrl())+'"><button class="secondary full" id="tvCopy">Copiar dirección</button>';
+ else if(net!=='server')html+='<p>Cree una sala (<b>👥 Jugar con otros</b>) para poder abrir la pantalla TV en el navegador de la TV o en otro dispositivo.</p>';
+ html+='<p><b>'+(room?'Opción 2 · ':'')+'Chromecast</b>: '+(canCast?'</p><button class="primary" id="tvCast">Enviar a la TV (Chromecast)</button>':isAndroid?'desde Android no se puede enviar una página al Chromecast. Use la opción 1, o en el celular: <b>Ajustes rápidos → Transmitir pantalla</b> (o la app Google Home → Transmitir pantalla) con la pantalla TV abierta.</p>':isIOS?'el iPhone no envía al Chromecast. Use la opción 1.</p>':navigator.brave?'Brave trae el envío apagado: active <b>brave://settings/extensions → Media Router</b> y reinicie, o use Google Chrome.</p>':'use Google Chrome o Edge en una computadora.</p>');
+ html+='<button class="secondary full" id="tvOpen">Abrir pantalla TV aquí</button>';
+ modal('📺 Pantalla para la TV',html);
+ if($('tvCopy'))$('tvCopy').onclick=()=>copyText($('tvLink').value);
  if($('tvCast'))$('tvCast').onclick=()=>tvRequest.start().then(()=>{close();notify('Pantalla enviada a la TV')}).catch(e=>{if(e.name==='NotAllowedError'||e.name==='AbortError')return notify('Envío cancelado');castHelp()});
  $('tvOpen').onclick=()=>{window.open(tvUrl(),'loteria-tv');close()};
 };
@@ -208,7 +217,5 @@ if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register
 
 // Shown when the browser finds no Chromecast. Brave ships with casting (Media Router) turned off.
 function castHelp(){
- const brave=!!navigator.brave;
- modal('No se encontró ninguna TV','<p>Revise, en este orden:</p><ol>'+(brave?'<li><b>Está usando Brave</b>, que trae el envío a TV apagado: abra <code>brave://settings/extensions</code>, active <b>Media Router</b> y reinicie Brave. O use Google Chrome.</li>':'')+'<li>La TV debe tener <b>Chromecast o Google TV</b> (también un Chromecast conectado por HDMI). Las Samsung y LG sin Chromecast no aparecen.</li><li>La laptop y la TV en el <b>mismo WiFi</b> (no la red de invitados) y sin VPN.</li><li>Pruebe desde el menú del navegador: <b>⋮ → Enviar…</b>. Si ahí tampoco aparece la TV, el problema es de red o del navegador, no del juego.</li><li>En Linux, el firewall debe permitir mDNS (puerto UDP 5353).</li></ol><p>Mientras tanto: <b>Abrir pantalla TV en otra ventana</b> y conecte la laptop a la TV con un cable HDMI.</p><button class="secondary full" id="tvOpen2">Abrir pantalla TV en otra ventana</button>');
- $('tvOpen2').onclick=()=>{window.open(tvUrl(),'loteria-tv');close()};
+ modal('No se encontró ninguna TV','<p>Revise, en este orden:</p><ol>'+(navigator.brave?'<li><b>Está usando Brave</b>, que trae el envío apagado: abra <code>brave://settings/extensions</code>, active <b>Media Router</b> y reinicie. O use Google Chrome.</li>':'')+'<li>La TV debe tener <b>Chromecast o Google TV</b>. Las Samsung y LG sin Chromecast no aparecen.</li><li>Esta computadora y la TV en el <b>mismo WiFi</b> (no la red de invitados) y sin VPN.</li><li>Pruebe desde el menú del navegador: <b>⋮ → Enviar…</b>. Si ahí tampoco aparece, el problema es de red o del navegador.</li></ol><p>Alternativa sin Chromecast: abra la pantalla TV en el <b>navegador de la TV</b> con la dirección de la sala (botón 📺).</p>');
 }

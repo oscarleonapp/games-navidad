@@ -20,8 +20,9 @@ const P2P=(()=>{
    c.on('data',msg=>{
     if(!msg||typeof msg!=='object')return;
     // The first message binds this connection to a secret player id; it can't act as anyone else afterwards.
-    if(msg.type==='hello'){if(!validId(msg.id)||conns.has(c))return c.close();conns.set(c,msg.id);return}
-    const pid=conns.get(c);if(!pid||msg.type!=='act')return;
+    // TV screens connect as spectators (empty player id): they get the public view and can't act.
+    if(msg.type==='hello'){if(conns.has(c))return;if(msg.tv){conns.set(c,'');if(c.open)c.send({type:'state',view:viewFor('')});return}if(!validId(msg.id))return c.close();conns.set(c,msg.id);return}
+    const pid=conns.get(c);if(!pid||msg.type!=='act')return; // spectators ('') can't act
     let res;try{onAction(pid,msg.action);res={type:'res',req:msg.req,ok:true,view:viewFor(pid)}}catch(e){res={type:'res',req:msg.req,ok:false,error:e.message}}
     if(c.open)c.send(res);
    });
@@ -31,12 +32,13 @@ const P2P=(()=>{
  function broadcast(viewFor){for(const [c,pid] of conns)if(c.open)try{c.send({type:'state',view:viewFor(pid)})}catch(e){}}
 
  // Jugador. Reintenta solo si se corta la conexión (celular bloqueado, cambio de red, anfitrión recargó).
- function join(pin,id,{onState,onStatus}){
+ // tv=true joins as a spectator screen instead of a player.
+ function join(pin,id,{onState,onStatus},tv){
   cleanup();peer=new Peer(opts);
   const connect=()=>{
    if(!peer||peer.destroyed)return;if(peer.disconnected)peer.reconnect();
    conn=peer.connect(PREFIX+pin,{reliable:true});
-   conn.on('open',()=>{conn.send({type:'hello',id});onStatus('open')});
+   conn.on('open',()=>{conn.send(tv?{type:'hello',tv:true}:{type:'hello',id});onStatus('open')});
    conn.on('data',msg=>{if(!msg)return;if(msg.type==='state')onState(msg.view);else if(msg.type==='res'){const p=pending.get(msg.req);if(p){pending.delete(msg.req);msg.ok?p.res(msg.view):p.rej(Error(msg.error))}}});
    conn.on('close',()=>{onStatus('closed');clearTimeout(retry);retry=setTimeout(connect,3000)});
   };
@@ -47,5 +49,5 @@ const P2P=(()=>{
   if(!conn||!conn.open)return rej(Error('Sin conexión con el anfitrión; reconectando…'));
   const req=++seq;pending.set(req,{res,rej});conn.send({type:'act',req,action});
   setTimeout(()=>{if(pending.delete(req))rej(Error('El anfitrión no respondió; intente de nuevo'))},8000)})}
- return {host,join,send,broadcast,newPin,leave:cleanup,players:()=>conns.size,available:()=>typeof Peer==='function'};
+ return {host,join,send,broadcast,newPin,leave:cleanup,players:()=>[...conns.values()].filter(Boolean).length,watch:(pin,h)=>join(pin,'',h,true),available:()=>typeof Peer==='function'};
 })();
