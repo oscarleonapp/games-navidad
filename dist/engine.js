@@ -70,6 +70,9 @@ function create(id,name='Anfitrión',game='loteria'){game=GAMES[game]?game:'lote
 
 function update(s,id,a){
 let p=s.players.find(p=>p.id===id),host=s.host===id;
+// Finished games accept nothing but joining/renaming or the host undoing it; a pause freezes the game itself.
+if(s.finished&&!['join','name','unfinish'].includes(a.type))throw Error('El juego terminó');
+if(s.paused&&['draw','claim','guess','vote','guessStart','guessReveal','voteStart','voteClose'].includes(a.type))throw Error('El juego está en pausa');
 if(a.type==='join'){if(!p){if(s.players.length>=30)throw Error('Sala llena');s.players.push(makePlayer(id,String(a.name||'Jugador'),s.game))}}
 else if(!p&&!host)throw Error('Debe entrar a la sala');
 else if(!p&&['name','mark','claim','guess','vote','reshuffle'].includes(a.type))throw Error('El anfitrión no está jugando en esta ronda');
@@ -82,6 +85,19 @@ else if(a.type==='reshuffle'){if(s.drawn.length)throw Error('La ronda ya comenz�
 else if(!host)throw Error('Solo el anfitrión puede hacerlo');
 else if(a.type==='draw'){if(s.winner||!s.remaining.length)throw Error('La ronda terminó');if(s.vote&&s.vote.open)throw Error('Cierre la votación antes de sacar');if(!s.drawn.length)s.potPlayers=s.players.length;s.drawn.push(s.remaining.pop())}
 else if(a.type==='game'){if(s.drawn.length)throw Error('Cambie el juego antes de empezar la ronda');if(!GAMES[a.game])throw Error('Juego desconocido');setGame(s,a.game)}
+else if(a.type==='pause'){if(s.paused)throw Error('Ya está en pausa');s.paused={since:Date.now(),msg:String(a.msg||'').trim().slice(0,80)};s.vote=null}
+else if(a.type==='resume'){if(!s.paused)throw Error('El juego no está en pausa');s.paused=null}
+else if(a.type==='finish'){
+ // Whatever wasn't won is saved for the next night. This round's pot only counts if it was collected (first card drawn).
+ const started=s.potPlayers!=null,carry={first:0,second:0,third:0,items:[]};
+ for(const pz of s.prizes)if(!pz.winners){if(pz.kind==='cash')carry[pz.key]+=started?amountOf(s,pz):pz.carry;else carry.items.push(pz.label)}
+ s.guess=s.guess&&s.guess.open?null:s.guess;s.vote=null;s.paused=null;s.finished={at:Date.now(),carry}}
+else if(a.type==='unfinish'){if(!s.finished)throw Error('El juego no ha terminado');s.finished=null}
+else if(a.type==='carryIn'){
+ // Leftover from a previous night, added to this round's prizes before it starts.
+ if(s.drawn.length)throw Error('El acumulado se agrega antes de empezar la ronda');const c=a.carry||{};
+ for(const k of cashKeys){const v=Number(c[k]||0);if(!Number.isInteger(v)||v<0||v%100||v>10000000)throw Error('Acumulado inválido');s.prizes.find(x=>x.key===k).carry+=v}
+ for(const label of (Array.isArray(c.items)?c.items:[]).slice(0,20))s.prizes.push({key:'i'+(++s.itemSeq),kind:'item',label:String(label).slice(0,40),carry:1,amount:null,winners:null})}
 else if(a.type==='voteStart'){if(s.drawn.length)throw Error('La votación se hace antes de sacar la primera carta');if(s.vote&&s.vote.open)throw Error('Ya hay una votación abierta');if(!s.players.length)throw Error('Todavía no hay jugadores');const secs=Math.min(300,Math.max(15,Number(a.seconds)||60));s.voteSeq=(s.voteSeq||0)+1;s.vote={seq:s.voteSeq,open:true,votes:{},result:null,endsAt:Date.now()+secs*1000}}
 else if(a.type==='voteClose'){if(!s.vote||!s.vote.open)throw Error('No hay una votación abierta');if(!Object.keys(s.vote.votes).length&&Date.now()<(s.vote.endsAt||0))throw Error('Nadie ha votado todavía');closeVote(s)}
 else if(a.type==='voteCancel'){if(!s.vote||!s.vote.open)throw Error('No hay una votación abierta');s.vote=null}
@@ -121,7 +137,8 @@ const me=s.players.find(p=>p.id===id),isHost=s.host===id,q=s.guess;
 const prizes=s.prizes.map(pz=>({key:pz.key,label:pz.label,kind:pz.kind,amount:amountOf(s,pz),carried:pz.carry>0,awarded:!!pz.winners,winners:(pz.winners||[]).map(w=>({name:w.name,isMe:w.id===id}))}));
 let alert=null;
 if(isHost&&s.drawn.length&&!s.winner){const pending=s.prizes.filter(x=>x.key!=='first'&&!x.winners&&(x.kind!=='cash'||amountOf(s,x)>0)).length,close=s.players.map(p=>({name:p.name,away:away(s,p)})).sort((a,b)=>a.away-b.away)[0];if(pending&&close)alert={...close,pending}}
-return {hostPlays:s.players.some(p=>p.id===s.host),game:s.game,total:GAMES[s.game].pool.length,word:GAMES[s.game].word,round:s.round,mode:s.mode,drawn:[...s.drawn],remainingCount:s.remaining.length,revision:s.revision,isHost,
+const fin=s.finished&&{carry:s.finished.carry,rounds:s.round,history:[...s.history],players:[...s.players].sort((a,b)=>b.earned-a.earned||b.wins-a.wins||b.prizes-a.prizes).map(p=>({name:p.name,wins:p.wins,prizes:p.prizes,earned:p.earned,isMe:p.id===id}))};
+return {finished:fin,paused:s.paused&&{msg:s.paused.msg,elapsed:Date.now()-s.paused.since},hostPlays:s.players.some(p=>p.id===s.host),game:s.game,total:GAMES[s.game].pool.length,word:GAMES[s.game].word,round:s.round,mode:s.mode,drawn:[...s.drawn],remainingCount:s.remaining.length,revision:s.revision,isHost,
 winner:s.winner&&{name:s.winner.name,isMe:s.winner.id===id,amount:s.prizes.find(x=>x.key==='first').amount},
 me:me?{name:me.name,board:[...me.board],marks:[...me.marks],wins:me.wins,prizes:me.prizes,earned:me.earned}:null,
 config:{fee:s.config.feeCents,currency:s.config.currency,split:{...s.config.split}},

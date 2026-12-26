@@ -11,6 +11,8 @@ En la laptop, pulse **🎛 MODO ANFITRIÓN**: un panel con el cantor (sacar, aut
 
 Antes de empezar la ronda, el anfitrión puede pulsar **🗳 Que voten**: cada jugador elige Lotería o Bingo en su celular, el conteo se ve en vivo (también en la TV), la votación dura **1 minuto** (o se cierra antes si votaron todos), gana el juego con más votos (un empate se sortea; si nadie vota, sigue el juego actual) y la ronda empieza sola en modo automático 5 segundos después.
 
+**Pausar y finalizar.** En el panel, **⏸ Pausar juego** detiene cartas, rifas y el botón para cantar y muestra el aviso (con un mensaje opcional) en todos los celulares y la TV; **▶ Reanudar** sigue donde quedó. **🏁 Finalizar juego** muestra a todos el resumen de la noche (ganadores, premios y lo ganado por cada uno); lo que no se entregó se guarda en la laptop como **acumulado** y se suma a la siguiente sala que se cree.
+
 4. Pulse **📺** para la pantalla de la TV. Lo más fácil: abra la dirección que muestra (`tv.html?sala=PIN`) en el **navegador de la TV** o en otra computadora conectada a la TV; se une a la sala como espectador. Desde Chrome o Edge en una computadora también puede enviarla por **Chromecast** (Android y iPhone no permiten enviar páginas al Chromecast; en Android use *Transmitir pantalla*). La TV muestra el PIN y el QR para que otros entren.
 
 La partida corre en la pestaña del anfitrión: manténgala abierta y la computadora sin suspender. Si se recarga, la sala se recupera con el mismo PIN y los jugadores se reconectan solos. La conexión entre dispositivos es directa (WebRTC); el servicio gratuito de PeerJS solo se usa para presentarlos. Con datos móviles, algunas operadoras bloquean conexiones directas: si un celular no logra entrar, que se conecte al WiFi.

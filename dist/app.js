@@ -39,7 +39,7 @@ function render(){
  if(ended)stopAuto();
  if(state.winner)$('claimOverlay').hidden=true; // let the winner modal through
  if(state.winner&&(!lastWinner||lastWinner!==state.round)){lastWinner=state.round;if(ready)confetti(state.winner.isMe?220:90);modal('¡Tenemos ganador!','<div class="win-icon">🏆</div><div class="win">'+safe(state.winner.name)+'</div><p style="text-align:center">Completó el patrón de '+safe(Lottery.modes[state.mode].toLowerCase())+'.'+(lan&&state.winner.amount!=null?'<br>Gana el 1er lugar: <b>'+money(state.winner.amount)+'</b>':'')+'</p>'+(host?'<button class="primary" id="winNext">Jugar otra ronda</button>':'<button class="primary" id="winClose">Continuar</button>'));if($('winNext'))$('winNext').onclick=()=>{close();act({type:'reset'})};if($('winClose'))$('winClose').onclick=close}
- renderGuess();renderPrizes();renderClaim(won);renderHost();renderVote();
+ renderGuess();renderPrizes();renderClaim(won);renderHost();renderVote();renderPause();renderFinish();
  ready=true;
  if(holdsState()&&tvChannel)tvChannel.postMessage(tvPayload());
 }
@@ -266,6 +266,7 @@ $('hvRoom').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=
 function renderHost(){
  const show=hostMode&&canHost();
  $('hostModeBtn').hidden=!canHost();$('hostModeBtn').textContent=show?(state.me?'← Ver mi cartón':'← Salir del modo anfitrión'):'🎛 MODO ANFITRIÓN';
+ applySavedCarry();
  document.body.classList.toggle('host-mode',show);$('hostView').hidden=!show;if(!show)return;syncHostPlays();
  const game=state.game||'loteria',n=state.drawn.length,last=state.drawn.at(-1),total=state.total||54,ended=!!state.winner||!state.remainingCount,a=state.alert;
  $('hvCallerTitle').textContent=game==='bingo'?'La bola':'La carta';$('hvCount').textContent=n+' / '+total;$('hvProgress').style.width=(n/total*100)+'%';
@@ -324,3 +325,48 @@ setInterval(()=>{
   if(canHost()&&ms<=0&&Date.now()-voteClosing>3000){voteClosing=Date.now();act({type:'voteClose'})}}
  if(autoStart){const left=Math.ceil((autoStart.at-Date.now())/1000);if($('autoStartLeft'))$('autoStartLeft').textContent=Math.max(0,left);if(left<=0){const seq=autoStart.seq;autoStart=null;startRoundNow(seq)}}
 },250);
+
+// ---- Pausa: congela el juego y lo avisa en todas las pantallas (celulares y TV).
+let pauseAnchor=0,pauseElapsed=0,resumeAuto=false;
+const fmtTime=ms=>{const t=Math.floor(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+$('hvPause').onclick=()=>{
+ if(state.paused)return act({type:'resume'});
+ modal('⏸ Pausar juego','<p>Se detienen las cartas, las rifas y el botón para cantar. Todos verán el aviso en su pantalla.</p><label for="pauseMsg">Mensaje (opcional)</label><input id="pauseMsg" maxlength="80" placeholder="Volvemos después de la cena 🍗"><button class="primary" id="pauseGo">Pausar</button>');
+ const go=()=>{resumeAuto=!!auto;stopAuto();close();act({type:'pause',msg:$('pauseMsg').value})};$('pauseGo').onclick=go;$('pauseMsg').onkeydown=e=>{if(e.key==='Enter')go()}};
+function renderPause(){
+ const p=state.paused,ov=$('pauseOverlay');$('hvPause').textContent=p?'▶ Reanudar juego':'⏸ Pausar juego';
+ if(!p){if(!ov.hidden){ov.hidden=true;if(canHost()&&resumeAuto&&!state.winner){resumeAuto=false;startAuto()}}return}
+ if(auto)stopAuto();pauseAnchor=Date.now();pauseElapsed=p.elapsed;
+ if(ov.hidden){close();ov.innerHTML='<div class="pause-box"><div class="pause-icon">⏸</div><h2>Juego en pausa</h2>'+(p.msg?'<p class="pause-msg">'+safe(p.msg)+'</p>':'')+'<p>Lleva <b id="pauseClock">0:00</b> en pausa</p>'+(canHost()?'<button class="primary" id="pauseResume">▶ Reanudar juego</button>':'<p><small>El anfitrión reanudará el juego.</small></p>')+'</div>';ov.hidden=false;if($('pauseResume'))$('pauseResume').onclick=()=>act({type:'resume'})}
+}
+setInterval(()=>{const c=$('pauseClock');if(c&&state.paused)c.textContent=fmtTime(pauseElapsed+Date.now()-pauseAnchor)},500);
+
+// ---- Finalizar: resumen para todos; el acumulado no entregado se guarda en esta laptop para la próxima noche.
+const carryTotal=c=>c?c.first+c.second+c.third:0;
+const carryText=c=>{const parts=[];if(carryTotal(c))parts.push(money(carryTotal(c))+' ('+[['first','1er'],['second','2do'],['third','3er']].filter(([k])=>c[k]).map(([k,n])=>n+' '+money(c[k])).join(', ')+')');if(c&&c.items.length)parts.push(c.items.map(safe).join(', '));return parts.join(' + ')};
+$('hvFinish').onclick=()=>{
+ const pend=state.prizes.filter(z=>!z.awarded&&(z.kind!=='cash'||z.amount>0));
+ modal('🏁 Finalizar juego','<p>Se mostrará a todos el resumen de la noche y nadie podrá seguir jugando en esta sala.</p>'+(pend.length?'<p>Lo que no se entregó <b>se guarda para la próxima noche</b> en esta computadora: '+pend.map(z=>safe(z.label)+(z.kind==='cash'?' '+money(z.amount):'')).join(', ')+'.</p>':'')+'<button class="primary" id="finishGo">Finalizar y mostrar resumen</button>');
+ $('finishGo').onclick=()=>{stopAuto();close();act({type:'finish'})}};
+function renderFinish(){
+ const f=state.finished,ov=$('finishOverlay');
+ if(!f){if(!ov.hidden){ov.hidden=true;if(canHost())localStorage.removeItem('loteriaCarry')}return}
+ // The device running the game keeps the leftover for the next room it creates.
+ if(canHost()&&holdsState())localStorage.setItem('loteriaCarry',JSON.stringify(f.carry));
+ if(!ov.hidden)return;close();stopAuto();
+ const rows=f.players.map((p,i)=>'<tr'+(p.isMe?' class="me"':'')+'><td>'+(i===0&&p.earned?'👑 ':'')+safe(p.name)+(p.isMe?' (usted)':'')+'</td><td>'+(p.wins||'')+'</td><td>'+(p.prizes||'')+'</td><td><b>'+(p.earned?money(p.earned):'—')+'</b></td></tr>').join('');
+ ov.innerHTML='<div class="finish-box"><div class="pause-icon">🏁</div><h2>¡Gracias por jugar!</h2><p>'+f.rounds+' ronda'+(f.rounds>1?'s':'')+'</p><table class="hv-table"><thead><tr><th>Jugador</th><th>🏆</th><th>🎁</th><th>Ganado</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">Sin jugadores</td></tr>')+'</tbody></table>'
+  +(f.history.length?'<details class="prize-history" open><summary>Premios entregados</summary>'+f.history.map(h=>'<p>Ronda '+h.round+' · '+safe(h.label)+(h.amount!=null?' '+money(h.amount):'')+': <b>'+h.winners.map(safe).join(', ')+'</b></p>').join('')+'</details>':'')
+  +(carryText(f.carry)?'<p class="carry-note">💰 Acumulado para la próxima noche: <b>'+carryText(f.carry)+'</b></p>':'')
+  +(canHost()?'<div class="hv-buttons"><button class="secondary" id="finishUndo">↩ Seguir jugando</button><button class="primary" id="finishClose">Cerrar sala</button></div>':'')+'</div>';
+ ov.hidden=false;confetti(160);
+ if($('finishUndo'))$('finishUndo').onclick=()=>act({type:'unfinish'});
+ if($('finishClose'))$('finishClose').onclick=()=>{if(net==='host'){P2P.leave();localStorage.removeItem('loteriaHost')}net=null;lan=false;sala=null;full=Lottery.create(id);changed();$('finishOverlay').hidden=true;render();notify(carryText(f.carry)?'Sala cerrada. El acumulado queda guardado para la próxima noche.':'Sala cerrada.')};
+}
+// A new room picks up the saved leftover before its first round starts.
+let carryApplying=false;
+function applySavedCarry(){
+ if(carryApplying||net!=='host'||state.finished||state.drawn.length||busy)return;let c=null;try{c=JSON.parse(localStorage.getItem('loteriaCarry'))}catch(e){}
+ if(!c||(!carryTotal(c)&&!c.items.length))return;carryApplying=true;
+ setTimeout(async()=>{if(await act({type:'carryIn',carry:c})&&!state.finished){localStorage.removeItem('loteriaCarry');notify('Se sumó el acumulado de la noche anterior: '+carryText(c).replace(/<[^>]+>/g,''))}carryApplying=false},0);
+}
