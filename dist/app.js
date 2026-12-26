@@ -223,9 +223,10 @@ function castHelp(){
 const unit=k=>(state.game==='bingo'?'bola':'carta')+(k===1?'':'s');
 
 // ---- MODO ANFITRIÓN: panel para la laptop con todo lo que el anfitrión controla en una sola vista.
-let hostMode=sessionStorage.getItem('loteriaHostMode')==='1';
+// Remembered on this device (the host's laptop), across tabs and browser restarts.
+let hostMode=localStorage.getItem('loteriaHostMode')==='1';
 const canHost=()=>state.isHost&&net!=='guest';
-function setHostMode(on){hostMode=on;sessionStorage.setItem('loteriaHostMode',on?'1':'0');render()}
+function setHostMode(on){hostMode=on;localStorage.setItem('loteriaHostMode',on?'1':'0');render()}
 $('hostModeBtn').onclick=()=>setHostMode(!hostMode);
 ['hvGame','hvMode'].forEach(k=>$(k).innerHTML=$(k==='hvGame'?'game':'mode').innerHTML);
 $('hvGame').onchange=e=>act({type:'game',game:e.target.value});$('hvMode').onchange=e=>act({type:'mode',mode:e.target.value});
@@ -234,7 +235,7 @@ $('hvDraw').onclick=()=>$('drawBtn').click();$('hvRepeat').onclick=()=>$('repeat
 $('hvInterval').onchange=e=>{$('interval').value=e.target.value;$('interval').onchange()};
 $('hvPrizeCfg').onclick=prizeConfig;$('hvTv').onclick=()=>$('tvBtn').click();$('hvNewRound').onclick=()=>$('newRound').click();
 $('hvPrizes').onclick=e=>{const b=e.target.closest('[data-raffle]');if(b)openRaffle(b.dataset.raffle)};
-$('hvRoom').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='hvCreate')startHost(P2P.newPin());else if(b.id==='hvCopy')copyText(joinUrl(sala.pin));else if(b.id==='hvRoomMore')room()};
+$('hvRoom').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='hvCreate')startHost(P2P.newPin());else if(b.id==='hvResume'){const v=savedHost();full=Lottery.migrate(v.full);id=v.id;sessionStorage.setItem('loteriaId',id);startHost(v.pin,true)}else if(b.id==='hvCopy')copyText(joinUrl(sala.pin));else if(b.id==='hvRoomMore')room()};
 function renderHost(){
  const show=hostMode&&canHost();
  $('hostModeBtn').hidden=!canHost();$('hostModeBtn').textContent=show?(state.me?'← Ver mi cartón':'← Salir del modo anfitrión'):'🎛 MODO ANFITRIÓN';
@@ -247,8 +248,8 @@ function renderHost(){
  $('hvHistory').innerHTML=game==='bingo'?Items.board75(state.drawn):[...state.drawn].reverse().slice(0,10).map(c=>Items.item(game,c)).join('');
  $('hvAlert').hidden=!(a&&a.away<=2);if(a&&a.away<=2)$('hvAlert').innerHTML='⚠ <b>'+safe(a.name)+'</b> está a '+(a.away?a.away+' '+unit(a.away):'0 '+unit(0)+' (puede cantar ya)')+' de ganar. Quedan <b>'+a.pending+'</b> rifa(s): hágalas ahora o pasarán acumuladas.';
  // Room box: PIN + QR so people can join straight from the laptop screen.
- const roomKey=net+':'+(sala?sala.pin+sala.status:'');
- if($('hvRoom').dataset.k!==roomKey){$('hvRoom').dataset.k=roomKey;$('hvRoom').innerHTML=net==='host'?'<div class="hv-room"><div class="room-qr">'+qrSvg(joinUrl(sala.pin))+'</div><div><small>PIN de la sala</small><div class="room-pin">'+sala.pin.replace(/(\d{3})(\d{3})/,'$1 $2')+'</div><p>Escaneen el código o abran la página y escriban el PIN.'+(sala.status!=='open'?' <b>(conectando…)</b>':'')+'</p><div class="room-actions"><button class="secondary" id="hvCopy">Copiar enlace</button><button class="secondary" id="hvRoomMore">Más opciones</button></div></div></div>':net==='server'?'<p>Sala LAN: los jugadores abren <b>'+safe(location.origin)+'</b> en el mismo WiFi.</p>':'<p>Todavía no hay sala. Créela para que los jugadores entren desde sus celulares con un QR o PIN.</p><button class="primary" id="hvCreate">Crear sala</button>'}
+ const roomKey=net+':'+(sala?sala.pin+sala.status:'')+':'+(savedHost()?savedHost().pin:'');
+ if($('hvRoom').dataset.k!==roomKey){$('hvRoom').dataset.k=roomKey;$('hvRoom').innerHTML=net==='host'?'<div class="hv-room"><div class="room-qr">'+qrSvg(joinUrl(sala.pin))+'</div><div><small>PIN de la sala</small><div class="room-pin">'+sala.pin.replace(/(\d{3})(\d{3})/,'$1 $2')+'</div><p>Escaneen el código o abran la página y escriban el PIN.'+(sala.status!=='open'?' <b>(conectando…)</b>':'')+'</p><div class="room-actions"><button class="secondary" id="hvCopy">Copiar enlace</button><button class="secondary" id="hvRoomMore">Más opciones</button></div></div></div>':net==='server'?'<p>Sala LAN: los jugadores abren <b>'+safe(location.origin)+'</b> en el mismo WiFi.</p>':(savedHost()?'<p>Tiene una sala guardada en esta computadora.</p><button class="primary" id="hvResume">Recuperar sala '+savedHost().pin+'</button><p><small>O empiece una nueva (los jugadores tendrán que entrar con el PIN nuevo):</small></p><button class="secondary full" id="hvCreate">Crear sala nueva</button>':'<p>Todavía no hay sala. Créela para que los jugadores entren desde sus celulares con un QR o PIN.</p><button class="primary" id="hvCreate">Crear sala</button>')}
  $('hvPlayerCount').textContent=state.players.length;
  $('hvPlayers').innerHTML=state.players.map(x=>'<tr><td><b>'+safe(x.name)+'</b>'+(x.isHost?' <small>anfitrión</small>':'')+'</td><td>'+(x.away==null?'—':'<span class="away'+(x.away<=1?' hot':'')+'">'+(x.away?'a '+x.away+' '+unit(x.away):'¡completo!')+'</span>')+'</td><td>'+x.marked+'</td><td>'+(x.wins||'')+'</td><td>'+(x.prizes||'')+'</td><td>'+(x.earned?money(x.earned):'')+'</td></tr>').join('')||'<tr><td colspan="6">Nadie ha entrado todavía.</td></tr>';
  $('hvRound').textContent='Ronda '+state.round;$('hvGame').value=game;$('hvMode').value=state.mode;$('hvGame').disabled=$('hvMode').disabled=$('hvHostPlays').disabled=!!n;$('hvHostPlays').checked=!!state.hostPlays;
