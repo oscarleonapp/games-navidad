@@ -1,5 +1,5 @@
 # Lotería Latina
-Incluye dos juegos: **Lotería** (54 cartas ilustradas, cartón 4×4) y **Bingo** (75 bolas B-I-N-G-O, cartón 5×5 con casilla libre). El anfitrión elige el juego antes de empezar cada ronda; salas, premios, rifas, pantalla TV y el botón de "gana quien presione primero" funcionan igual en ambos.
+Incluye tres juegos: **Lotería** (54 cartas ilustradas, cartón 4×4), **Bingo** (75 bolas B-I-N-G-O, cartón 5×5 con casilla libre) y **Basta** (palabras por letra). El anfitrión elige el juego antes de empezar cada ronda; salas, premios, rifas, pantalla TV y el botón de "gana quien presione primero" funcionan igual en ambos.
 
 Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustraciones originales, 6 patrones, narrador del navegador y servidor LAN sin dependencias externas.
 
@@ -44,6 +44,9 @@ Si no hay internet, use el servidor propio en una computadora:
 5. Mantenga el servidor abierto. La sala se guarda en `.loteria-sala.json`: si reinicia el servidor, se conservan el anfitrión, los jugadores y la ronda. Para empezar una sala nueva desde cero, borre ese archivo con el servidor detenido.
 
 Las voces dependen del dispositivo; para funcionamiento completamente offline, seleccione una voz local instalada. El servidor de desarrollo LAN es para redes de confianza, no para Internet.
+
+## Basta
+El anfitrión saca una **letra** y cada jugador escribe en su celular una palabra que empiece con esa letra para cada categoría (por defecto: Nombre, Apellido, Ciudad o país, Animal, Fruta o comida, Color, Cosa; se editan en el panel antes de empezar, junto con el número de letras y el tiempo por letra). El primero que llena todo presiona **¡BASTA!** y los demás tienen **5 segundos**; si nadie lo presiona, se cierra al acabar el tiempo. Luego todos ven las respuestas y **marcan las que no valen**: si más de la mitad marca una, vale 0. Puntaje: **100** respuesta única, **50** repetida, **0** vacía o inválida. Al terminar las letras, quien suma más puntos gana el 1er lugar de la bolsa; 2do y 3er lugar se rifan como en los otros juegos.
 
 ## Bolsa y premios (en sala)
 Cada jugador aporta una cuota (por defecto Q1). La bolsa se cierra al sacar la primera carta y se reparte así (configurable en **⚙ Configurar**):

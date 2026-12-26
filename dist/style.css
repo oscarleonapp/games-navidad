@@ -147,3 +147,25 @@ button .ic{margin-right:.15em}
 .lock-icon .ic{width:52px;height:52px;color:#c79a3c}.lock-box h2{font:700 28px Georgia,serif;margin:6px 0}.lock-box p{color:#56665a;margin:8px 0}
 .lock-box input{display:block;width:100%;border:1px solid var(--line);padding:12px;border-radius:9px;font-size:17px;margin:12px 0;text-align:center}
 .lock-box .primary{width:100%;justify-content:center}.lock-err{color:#b64d3a!important;font-weight:700}
+
+/* ---- BASTA */
+.letter-tile{width:100%;aspect-ratio:1;border-radius:18px;display:grid;place-items:center;background:linear-gradient(145deg,#f4d595,#dca748);border:6px solid #fff1c9;box-shadow:0 8px 20px #0004,inset 0 -6px 0 #0002}
+.letter-tile span{font:700 clamp(48px,8vw,120px) Georgia,serif;color:#173e35;line-height:1}.letter-tile.back{background:repeating-linear-gradient(45deg,#c35943 0 10px,#c0523e 10px 20px)}.letter-tile.back span{color:#fff1c9}
+.letter-tile.small{width:54px;border-width:3px;border-radius:10px}.letter-tile.small span{font-size:32px}
+.current:has(.letter-tile){aspect-ratio:1}.history .letter-tile span,.modal-history .letter-tile span{font-size:26px}.hv-history .letter-tile span{font-size:22px}
+body.game-basta #board,body.game-basta .board-footer,body.game-basta #shuffle,body.game-basta .mark-count,body.game-basta label[for="mode"],body.game-basta #mode,body.game-basta #hvMode,body.game-basta label[for="hvMode"],body.game-basta .auto-row,body.game-basta #historyBtn{display:none!important}
+.basta-view[hidden],.hv-basta[hidden],.hv-basta-cfg[hidden]{display:none}
+.b-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}.b-head b{display:block;font:700 18px Georgia,serif}.b-head small{display:block;font-size:14px;color:var(--muted);margin-top:2px}.b-head small.hot{color:#b64d3a}
+.b-alarm{color:#b64d3a;font-size:16px}
+.b-hint,.b-wait{color:#56665a;font-size:14px;margin:8px 0}.b-wait{font:italic 17px Georgia,serif;text-align:center;padding:14px 0}
+.b-form{display:grid;gap:8px}.b-form label{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;font-weight:700;font-size:14px;color:#173e35}
+.b-form input{border:2px solid #e3d6b4;border-radius:10px;padding:11px 12px;font-size:17px;background:#fff;min-width:0}.b-form input:focus{border-color:#dca748;outline:none}.b-form input:disabled{background:#f3ecdc}
+.b-stop{width:100%;margin-top:14px;font-size:26px!important;min-height:58px}
+.b-review{display:grid;gap:10px}.b-cat h4{margin:0 0 4px;font:700 15px Georgia,serif;color:#8d6c37}
+.b-ans{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid #eee5d3;border-radius:8px;margin-bottom:4px;background:#fff}.b-ans small{color:var(--muted)}.b-ans.bad{background:#fbe7e3;text-decoration:line-through}.b-ans .subtle.on{background:#b64d3a;color:#fff}.b-votes{color:#b64d3a}
+.b-scores{margin-top:12px}.b-scores h3{font:700 17px Georgia,serif;margin:0 0 6px}.b-score{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #eee5d3}.b-score span{flex:1}.b-score b{font:700 18px Georgia,serif;color:#173e35}.b-score small{color:#2e8b57;font-weight:700;min-width:44px;text-align:right}.b-score.me{background:#fff6df}
+.b-last{margin-top:12px;font-size:13px}.b-last summary{cursor:pointer;font-weight:700}.b-table-wrap{overflow:auto}.b-last td small{color:var(--muted);font-weight:700}.b-last .pts-100 small{color:#2e8b57}.b-last .pts-0{color:#9a9080}.b-last tr.me td{background:#fff6df}
+.b-cats-list{font-size:13px;color:var(--muted)}
+.hv-basta{background:#fffaf0;color:var(--ink);border-radius:12px;padding:12px;margin-top:10px;max-height:520px;overflow:auto}
+.hv-basta-cfg{margin-top:12px}.hv-basta-cfg textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px;margin:6px 0}.hv-basta-cfg label{font-size:13px;font-weight:700;color:var(--muted)}
+@media(max-width:670px){.b-form label{grid-template-columns:1fr;gap:3px}.b-form input{font-size:16px}}

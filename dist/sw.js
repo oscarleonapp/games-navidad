@@ -2,7 +2,7 @@
 // más nueva cuando hay internet) y cache-first para las ilustraciones, que no cambian.
 // __BUILD__ is replaced by the commit on deploy, so every release installs a fresh cache.
 const CACHE='loteria-__BUILD__';
-const CORE=['./','index.html','tv.html','style.css','art.css','tv.css','app.js','tv.js','engine.js','deck.js','net.js','items.js','vendor/peerjs.min.js','vendor/qrcode.js','manifest.webmanifest','icon.svg','icon-maskable.svg',...Array.from({length:54},(_,i)=>'art/carta-'+String(i+1).padStart(2,'0')+'.webp')];
+const CORE=['./','index.html','tv.html','style.css','art.css','tv.css','app.js','tv.js','engine.js','deck.js','net.js','items.js','basta.js','icons.js','access.js','access-gate.js','vendor/peerjs.min.js','vendor/qrcode.js','manifest.webmanifest','icon.svg','icon-maskable.svg',...Array.from({length:54},(_,i)=>'art/carta-'+String(i+1).padStart(2,'0')+'.webp')];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

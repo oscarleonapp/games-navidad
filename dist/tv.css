@@ -29,3 +29,5 @@ body.tv{background:radial-gradient(circle at 30% 20%,#1d4a3e,#0c2620 70%);color:
 .tv-final{display:grid;gap:.6vw;margin:1vw 0;min-width:46vw}.tv-final>div{display:flex;justify-content:space-between;gap:2vw;font-size:2vw;border-bottom:1px solid #ffffff22;padding:.4vw 0}.tv-final b{color:#f0c66d}
 .tv .ic{width:1em;height:1em}.tv-big .ic{width:8vw;height:8vw;color:#f0c66d}.tv-votes span .ic{width:6vw;height:6vw;color:#f0c66d}.tv-final .ic{color:#f0c66d}
 .tv-credit{position:fixed;right:1.5vw;bottom:.8vw;font-size:.85vw;color:#9fb3a5;letter-spacing:.1vw}
+.tv-bscores{display:grid;gap:.5vw;max-width:40vw}.tv-bscores>div{display:flex;align-items:center;gap:1vw;font-size:1.8vw;border-bottom:1px solid #ffffff22;padding:.4vw 0}.tv-bscores span{flex:1}.tv-bscores b{font:700 2.4vw Georgia,serif;color:#f0c66d}.tv-bscores small{color:#9cb883;font-weight:700;min-width:4vw;text-align:right}
+.tv .letter-tile span{font-size:12vw}
