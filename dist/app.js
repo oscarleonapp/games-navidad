@@ -199,9 +199,16 @@ if('PresentationRequest'in window&&isSecureContext){try{tvRequest=new Presentati
 $('tvBtn').onclick=()=>{
  const canCast=!!tvRequest,why=!('PresentationRequest'in window)?'Este navegador no permite enviar a Chromecast desde la página (Chrome y Edge sí; en Brave active <b>brave://settings/extensions → Media Router</b>).':!isSecureContext?'Para enviar desde aquí, abra el juego en esta computadora con <b>http://localhost:'+location.port+'</b> (la dirección con números de red no lo permite).':'';
  modal('📺 Pantalla para la TV','<p>Muestra en grande la carta cantada, las cartas que ya salieron, la bolsa, los premios, los jugadores, las rifas y el ganador.</p>'+(canCast?'<button class="primary" id="tvCast">Enviar a la TV (Chromecast)</button>':'<p>'+why+'</p>')+'<button class="secondary full" id="tvOpen">Abrir pantalla TV en otra ventana</button><p><small>Otra opción: abra la pantalla TV, póngala en pantalla completa (F11) y use el menú del navegador <b>⋮ → Enviar… → Enviar pestaña</b>.'+(net==='server'?'':' Mantenga abierta también esta pestaña: la TV recibe la partida desde aquí.')+'</small></p>');
- if($('tvCast'))$('tvCast').onclick=()=>tvRequest.start().then(()=>{close();notify('Pantalla enviada a la TV')}).catch(e=>notify(e.name==='NotAllowedError'||e.name==='AbortError'?'Envío cancelado':'No se encontró un Chromecast en la red'));
+ if($('tvCast'))$('tvCast').onclick=()=>tvRequest.start().then(()=>{close();notify('Pantalla enviada a la TV')}).catch(e=>{if(e.name==='NotAllowedError'||e.name==='AbortError')return notify('Envío cancelado');castHelp()});
  $('tvOpen').onclick=()=>{window.open(tvUrl(),'loteria-tv');close()};
 };
 
 // PWA: instalar y abrir sin conexión. Solo en https o localhost (lo exige el navegador).
 if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+// Shown when the browser finds no Chromecast. Brave ships with casting (Media Router) turned off.
+function castHelp(){
+ const brave=!!navigator.brave;
+ modal('No se encontró ninguna TV','<p>Revise, en este orden:</p><ol>'+(brave?'<li><b>Está usando Brave</b>, que trae el envío a TV apagado: abra <code>brave://settings/extensions</code>, active <b>Media Router</b> y reinicie Brave. O use Google Chrome.</li>':'')+'<li>La TV debe tener <b>Chromecast o Google TV</b> (también un Chromecast conectado por HDMI). Las Samsung y LG sin Chromecast no aparecen.</li><li>La laptop y la TV en el <b>mismo WiFi</b> (no la red de invitados) y sin VPN.</li><li>Pruebe desde el menú del navegador: <b>⋮ → Enviar…</b>. Si ahí tampoco aparece la TV, el problema es de red o del navegador, no del juego.</li><li>En Linux, el firewall debe permitir mDNS (puerto UDP 5353).</li></ol><p>Mientras tanto: <b>Abrir pantalla TV en otra ventana</b> y conecte la laptop a la TV con un cable HDMI.</p><button class="secondary full" id="tvOpen2">Abrir pantalla TV en otra ventana</button>');
+ $('tvOpen2').onclick=()=>{window.open(tvUrl(),'loteria-tv');close()};
+}
