@@ -1,7 +1,8 @@
+let lastGameShown='';
 // BASTA plays letters instead of cards: the host can only draw when no letter is in play.
-const cantDraw=()=>{const b=state.basta;return !!state.winner||(b?b.phase!=='idle'||state.drawn.length>=b.maxLetters:!state.remainingCount)};
-const totalItems=()=>state.basta?state.basta.maxLetters:(state.total||54);
-const drawLabel=game=>{const b=state.basta;return game==='basta'?(b&&b.phase==='done'?'Partida terminada':b&&b.phase!=='idle'?'Letra en juego':'Sacar letra ✦'):game==='bingo'?'Sacar bola ✦':'Sacar carta ✦'};
+const cantDraw=()=>{const b=state.basta;if(state.parchis)return !!state.drawn.length||state.players.length<2;return !!state.winner||(b?b.phase!=='idle'||state.drawn.length>=b.maxLetters:!state.remainingCount)};
+const totalItems=()=>state.parchis?Math.max(1,state.drawn.length):state.basta?state.basta.maxLetters:(state.total||54);
+const drawLabel=game=>{const b=state.basta;if(game==='parchis')return state.drawn.length?'Partida en juego':state.players.length<2?'Faltan jugadores':'Empezar partida 🎲';return game==='basta'?(b&&b.phase==='done'?'Partida terminada':b&&b.phase!=='idle'?'Letra en juego':'Sacar letra ✦'):game==='bingo'?'Sacar bola ✦':'Sacar carta ✦'};
 const $=id=>document.getElementById(id), C=id=>DECK[id-1];
 const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 let id=sessionStorage.getItem('loteriaId')||newId(), full=Lottery.create(id), state=Lottery.view(full,id), lan=false, net=null, sala=null, ready=false, busy=false, auto=null, lastDraw=0, lastRound=1, lastWinner=null, voiceURI=localStorage.getItem('loteriaVoiceURI')||'', toastTimer;
@@ -25,25 +26,27 @@ const voiceEnabled=()=>{const p=localStorage.getItem('loteriaVoice');return p?p=
 function speak(text,force){if((!force&&!voiceEnabled())||!text||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text),v=pickVoice();u.lang=v?v.lang:'es-MX';if(v)u.voice=v;u.rate=.95;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
 function stopAuto(){clearInterval(auto);auto=null;$('autoBtn').textContent='▶ Auto';$('hvAuto').textContent='▶ Auto'}
 function modal(title,html){if(!$('claimOverlay').hidden)return;$('modalTitle').textContent=title;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
-function close(){settingsOpen=false;if($('modal').open)$('modal').close()}
+function close(){settingsOpen=false;if($('modal').open)$('modal').close();
+ // A pending Modo Bebedor invitation waits until no other dialog is open.
+ setTimeout(()=>{if(typeof renderDrinkPlayer==='function'&&state&&state.drink)renderDrinkPlayer()},120)}
 function render(){
  // A host who isn't playing has no card (me=null) but still drives the game.
- if(!state.me&&!state.isHost)return;const p=state.me||{name:'Anfitrión',board:[],marks:[],wins:0};let host=state.isHost,n=state.drawn.length,last=state.drawn.at(-1),ended=cantDraw(),changed=last!==lastDraw||lastRound!==state.round;
+ if(!state.me&&!state.isHost)return;const p=state.me||{name:'Anfitrión',board:[],marks:[],wins:0};let host=state.isHost,n=state.drawn.length,last=state.drawn.at(-1),ended=cantDraw(),changed=last!==lastDraw||lastRound!==state.round||lastGameShown!==(state.game||'loteria');lastGameShown=state.game||'loteria';
  document.body.classList.toggle('is-guest',lan&&!host);document.body.classList.toggle('round-active',n>0);
- renderConn();$('roundLabel').textContent=state.game==='basta'?'Partida '+state.round+' · Basta ('+(state.basta?state.basta.maxLetters:5)+' letras)':'Ronda '+state.round+' · '+Lottery.modes[state.mode];$('playerTitle').textContent=p.name==='Anfitrión'?'Mi cartón':p.name;
- const total=totalItems(),game=state.game||'loteria';$('count').textContent=n+' / '+total;$('marked').textContent=p.marks.length;$('progress').style.width=(n/total*100)+'%';$('remaining').textContent=game==='basta'?Math.max(0,total-n)+' letras por jugar':state.remainingCount+(game==='bingo'?' bolas por salir':' cartas por salir');
- document.body.classList.toggle('game-bingo',game==='bingo');document.querySelector('h1').textContent=game==='basta'?'¡Que comience el Basta!':game==='bingo'?'¡Que comience el bingo!':'¡Que comience la lotería!';$('claim').textContent=state.word||'¡LOTERÍA!';$('claimBig').textContent=state.word||'¡LOTERÍA!';$('game').value=game;$('markTotal').textContent=game==='bingo'?24:16;$('game').disabled=!!n||!host;
+ renderConn();$('roundLabel').textContent=state.game==='parchis'?'Partida '+state.round+' · Parchís por equipos':state.game==='basta'?'Partida '+state.round+' · Basta ('+(state.basta?state.basta.maxLetters:5)+' letras)':'Ronda '+state.round+' · '+Lottery.modes[state.mode];$('playerTitle').textContent=p.name==='Anfitrión'?'Mi cartón':p.name;
+ const total=totalItems(),game=state.game||'loteria';$('count').textContent=game==='parchis'?Math.max(0,n-1)+' tiros':n+' / '+total;document.querySelector('.draw-panel h2').textContent=game==='parchis'?'El dado':game==='basta'?'La letra':game==='bingo'?'La bola':'La carta';$('marked').textContent=p.marks.length;$('progress').style.width=(n/total*100)+'%';$('remaining').textContent=game==='basta'?Math.max(0,total-n)+' letras por jugar':state.remainingCount+(game==='bingo'?' bolas por salir':' cartas por salir');
+ document.body.classList.toggle('game-bingo',game==='bingo');document.querySelector('h1').textContent=game==='parchis'?'¡Que comience el Parchís!':game==='basta'?'¡Que comience el Basta!':game==='bingo'?'¡Que comience el bingo!':'¡Que comience la lotería!';$('claim').textContent=state.word||'¡LOTERÍA!';$('claimBig').textContent=state.word||'¡LOTERÍA!';$('game').value=game;$('markTotal').textContent=game==='bingo'?24:16;$('game').disabled=!!n||!host;
  if(changed||!ready){$('current').innerHTML=last?Items.item(game,last):Items.back(game);$('rhyme').textContent=last?Items.caption(game,last):game==='bingo'?'Saque la primera bola para iniciar la ronda.':'Saque la primera carta para iniciar la ronda.';if(last&&ready&&changed)speak(Items.speech(game,last));lastDraw=last;lastRound=state.round}
  $('board').classList.toggle('bingo',game==='bingo');$('board').innerHTML=state.me?Items.boardHtml(game,p.board,{marks:p.marks,drawn:state.drawn}):'<div class="placeholder" style="grid-column:1/-1">El anfitrión no está jugando esta ronda. Actívelo en 🎛 Modo anfitrión → «El anfitrión también juega».</div>';
  $('history').innerHTML=n?[...state.drawn].reverse().slice(0,6).map(c=>Items.item(game,c)).join(''):'<div class="placeholder">Aquí aparecerán '+(game==='bingo'?'las bolas':'las cartas')+' cantadas durante la ronda.</div>';$('deckBtn').textContent=game==='bingo'?'Ver tablero de 75 números':'Ver baraja de 54 cartas';
- $('players').innerHTML=state.players.map(x=>'<div class="player"><div class="avatar">'+safe(x.name.slice(0,1).toUpperCase())+'</div><div><b>'+safe(x.name)+(x.isMe?' (usted)':'')+'</b><small>'+(x.isHost?'Anfitrión':'Jugador')+' · '+x.marked+' marcadas'+(x.away!=null?' · <b class="away'+(x.away<=1?' hot':'')+'">'+(x.away?'a '+x.away+' '+unit(x.away):'¡completo!')+'</b>':'')+'</small></div><span class="score">'+x.wins+' 🏆'+(x.prizes?' · '+x.prizes+' 🎁':'')+(lan&&x.earned?'<br>'+money(x.earned):'')+'</span></div>').join('');
+ $('players').innerHTML=state.players.map(x=>'<div class="player"><div class="avatar">'+safe(x.name.slice(0,1).toUpperCase())+'</div><div><b>'+safe(x.name)+(x.isMe?' (usted)':'')+(x.drinking?' <span class="drinks">🍺'+(x.drinks||'')+'</span>':'')+'</b><small>'+(x.isHost?'Anfitrión':'Jugador')+' · '+x.marked+' marcadas'+(x.away!=null?' · <b class="away'+(x.away<=1?' hot':'')+'">'+(x.away?'a '+x.away+' '+unit(x.away):'¡completo!')+'</b>':'')+'</small></div><span class="score">'+x.wins+' 🏆'+(x.prizes?' · '+x.prizes+' 🎁':'')+(lan&&x.earned?'<br>'+money(x.earned):'')+'</span></div>').join('');
  $('mode').value=state.mode;$('mode').disabled=!!n||!host;$('shuffle').disabled=!!n;$('drawBtn').disabled=ended||!host;$('autoBtn').disabled=ended||!host;$('repeatBtn').disabled=!last;$('newRound').disabled=!host;$('claim').disabled=!!state.winner;
  $('drawBtn').textContent=!host?'Esperando al cantor':(ended&&game!=='basta')?'Ronda finalizada':drawLabel(game);const d=new Set(state.drawn);d.add(0);const won=Lottery.patternsFor(game)[state.mode].some(pt=>pt.every(i=>d.has(p.board[i])));
  $('hintTitle').textContent=state.winner?'Ganó '+state.winner.name:won?'¡Patrón completo!':(game==='bingo'?'Marque los números que salgan':'Marque las cartas que salgan');$('hint').textContent=won?'¡Presiónelo antes que los demás! Gana solo quien lo presione primero.':'Complete '+Lottery.modes[state.mode].toLowerCase()+' para ganar.';
  if(ended)stopAuto();
  if(state.winner)$('claimOverlay').hidden=true; // let the winner modal through
  if(state.winner&&(!lastWinner||lastWinner!==state.round)){lastWinner=state.round;if(ready)confetti(state.winner.isMe?220:90);modal('¡Tenemos ganador!','<div class="win-icon">🏆</div><div class="win">'+safe(state.winner.name)+'</div><p style="text-align:center">'+(state.game==='basta'?'Sumó más puntos en la partida ('+(state.basta&&state.basta.scores[0]?state.basta.scores[0].score:0)+' puntos).':'Completó el patrón de '+safe(Lottery.modes[state.mode].toLowerCase())+'.')+(lan&&state.winner.amount!=null?'<br>Gana el 1er lugar: <b>'+money(state.winner.amount)+'</b>':'')+'</p>'+(host?'<button class="primary" id="winNext">Jugar otra ronda</button>':'<button class="primary" id="winClose">Continuar</button>'));if($('winNext'))$('winNext').onclick=()=>{close();act({type:'reset'})};if($('winClose'))$('winClose').onclick=close}
- renderGuess();renderPrizes();renderClaim(won);renderHost();renderBasta();renderBastaCfg();renderVote();renderPause();renderFinish();
+ renderGuess();renderPrizes();renderClaim(won);renderHost();renderBasta();renderBastaCfg();renderParchis();renderVote();if(typeof renderDrink==='function')renderDrink();renderPause();renderFinish();
  ready=true;
  if(holdsState()&&tvChannel)tvChannel.postMessage(tvPayload());
 }
@@ -94,7 +97,7 @@ function room(){
  modal('Sala y jugadores',name+body);
  $('saveName').onclick=()=>{const v=$('playerName').value.trim();if(v)localStorage.setItem('loteriaName',v);if(p)act({type:'name',name:v});close()};
  if($('copyLink'))$('copyLink').onclick=()=>copyText($('joinLink').value);
- if($('shareLink'))$('shareLink').onclick=()=>navigator.share({title:'Lotería Latina',text:'Entre a mi sala de lotería con el PIN '+sala.pin,url:joinUrl(sala.pin)}).catch(()=>{});
+ if($('shareLink'))$('shareLink').onclick=()=>navigator.share({title:'OSCARLEON Games',text:'Entre a mi sala de OSCARLEON Games con el PIN '+sala.pin,url:joinUrl(sala.pin)}).catch(()=>{});
  if($('createRoom'))$('createRoom').onclick=()=>{close();startHost(P2P.newPin())};
  if($('resumeRoom'))$('resumeRoom').onclick=()=>{const v=savedHost();full=Lottery.migrate(v.full);id=v.id;sessionStorage.setItem('loteriaId',id);close();startHost(v.pin,true)};
  if($('joinBtn')){const go=()=>{const pin=$('pinInput').value.replace(/\D/g,'');if(pin.length!==6)return notify('El PIN tiene 6 dígitos');close();joinRoom(pin)};$('joinBtn').onclick=go;$('pinInput').onkeydown=e=>{if(e.key==='Enter')go()}}
@@ -280,7 +283,7 @@ function renderHost(){
  applySavedCarry();
  document.body.classList.toggle('host-mode',show);$('hostView').hidden=!show;if(!show)return;syncHostPlays();
  const game=state.game||'loteria',n=state.drawn.length,last=state.drawn.at(-1),total=totalItems(),ended=cantDraw(),a=state.alert;
- $('hvCallerTitle').textContent=game==='basta'?'La letra':game==='bingo'?'La bola':'La carta';$('hvCount').textContent=n+' / '+total;$('hvProgress').style.width=(n/total*100)+'%';
+ $('hvCallerTitle').textContent=game==='parchis'?'El dado':game==='basta'?'La letra':game==='bingo'?'La bola':'La carta';$('hvCount').textContent=game==='parchis'?Math.max(0,n-1)+' tiros':n+' / '+total;$('hvProgress').style.width=(n/total*100)+'%';
  if($('hvCurrent').dataset.k!==game+':'+last){$('hvCurrent').dataset.k=game+':'+last;$('hvCurrent').innerHTML=last?Items.item(game,last):Items.back(game)}
  $('hvCaption').textContent=last?Items.caption(game,last):'Pulse «Sacar» para empezar la ronda.';
  $('hvDraw').disabled=ended;$('hvDraw').textContent=(ended&&game!=='basta')?'Ronda finalizada':drawLabel(game);$('hvAuto').disabled=ended;$('hvAuto').textContent=auto?'Ⅱ Pausar':'▶ Auto';$('hvRepeat').disabled=!last;$('hvInterval').value=$('interval').value;
@@ -290,7 +293,7 @@ function renderHost(){
  const roomKey=net+':'+(sala?sala.pin+sala.status:'')+':'+(savedHost()?savedHost().pin:'');
  if($('hvRoom').dataset.k!==roomKey){$('hvRoom').dataset.k=roomKey;$('hvRoom').innerHTML=net==='host'?'<div class="hv-room"><div class="room-qr">'+qrSvg(joinUrl(sala.pin))+'</div><div><small>PIN de la sala</small><div class="room-pin">'+sala.pin.replace(/(\d{3})(\d{3})/,'$1 $2')+'</div><p>Escaneen el código o abran la página y escriban el PIN.'+(sala.status!=='open'?' <b>(conectando…)</b>':'')+'</p><div class="room-actions"><button class="secondary" id="hvCopy">Copiar enlace</button><button class="secondary" id="hvRoomMore">Más opciones</button></div></div></div>':net==='server'?'<p>Sala LAN: los jugadores abren <b>'+safe(location.origin)+'</b> en el mismo WiFi.</p>':(savedHost()?'<p>Tiene una sala guardada en esta computadora.</p><button class="primary" id="hvResume">Recuperar sala '+savedHost().pin+'</button><p><small>O empiece una nueva (los jugadores tendrán que entrar con el PIN nuevo):</small></p><button class="secondary full" id="hvCreate">Crear sala nueva</button>':'<p>Todavía no hay sala. Créela para que los jugadores entren desde sus celulares con un QR o PIN.</p><button class="primary" id="hvCreate">Crear sala</button>')}
  $('hvPlayerCount').textContent=state.players.length;
- $('hvPlayers').innerHTML=state.players.map(x=>'<tr><td><b>'+safe(x.name)+'</b>'+(x.isHost?' <small>anfitrión</small>':'')+'</td><td>'+(x.away==null?'—':'<span class="away'+(x.away<=1?' hot':'')+'">'+(x.away?'a '+x.away+' '+unit(x.away):'¡completo!')+'</span>')+'</td><td>'+x.marked+'</td><td>'+(x.wins||'')+'</td><td>'+(x.prizes||'')+'</td><td>'+(x.earned?money(x.earned):'')+'</td></tr>').join('')||'<tr><td colspan="6">Nadie ha entrado todavía.</td></tr>';
+ $('hvPlayers').innerHTML=state.players.map(x=>'<tr><td><b>'+safe(x.name)+'</b>'+(x.drinking?' <span class="drinks">🍺'+(x.drinks||'')+'</span>':'')+(x.isHost?' <small>anfitrión</small>':'')+'</td><td>'+(x.away==null?'—':'<span class="away'+(x.away<=1?' hot':'')+'">'+(x.away?'a '+x.away+' '+unit(x.away):'¡completo!')+'</span>')+'</td><td>'+x.marked+'</td><td>'+(x.wins||'')+'</td><td>'+(x.prizes||'')+'</td><td>'+(x.earned?money(x.earned):'')+'</td></tr>').join('')||'<tr><td colspan="6">Nadie ha entrado todavía.</td></tr>';
  $('hvRound').textContent='Ronda '+state.round;$('hvGame').value=game;$('hvMode').value=state.mode;$('hvGame').disabled=$('hvMode').disabled=$('hvHostPlays').disabled=!!n;$('hvHostPlays').checked=state.drawn.length?!!state.hostPlays:hostPlaysPref();
  $('hvPot').innerHTML=$('pot').innerHTML||'<b>'+money(state.pot.cents)+'</b> en la bolsa';
  $('hvPrizes').innerHTML=state.prizes.map(z=>{const can=z.key!=='first'&&!z.awarded&&(z.kind!=='cash'||z.amount>0)&&!(state.guess&&state.guess.open);return '<div class="prize'+(z.awarded?' done':'')+'"><div><b>'+safe(z.label)+(z.key==='first'?' · '+safe(state.word||''):'')+'</b>'+(z.carried?'<span class="tag">acumulado</span>':'')+'<small>'+(z.awarded?'🏅 '+z.winners.map(w=>safe(w.name)).join(', '):z.key==='first'?'Gana quien presione primero':z.kind==='cash'&&!z.amount?'Se activa con 3 jugadores o más':'Pendiente')+'</small></div><span class="amount">'+(z.kind==='cash'?money(z.amount):'🎁')+'</span>'+(can?'<button class="subtle" data-raffle="'+safe(z.key)+'">Rifar</button>':'')+'</div>'}).join('')+(state.guess&&state.guess.open?'<button class="primary full" onclick="document.getElementById(\'guessBtn\').click()">🎁 Rifa abierta: revelar ('+state.guess.answered+'/'+state.guess.total+')</button>':'');
@@ -299,7 +302,7 @@ function renderHost(){
 function openRaffle(key){$('guessBtn').onclick();const sel=$('guessPrize');if(sel){sel.value=key}}
 
 // ---- Votación de juego: el anfitrión la abre antes de la ronda; cada jugador vota en su celular.
-const GAME_ICON={loteria:'🎴',bingo:'🔴',basta:'⏱'};
+const GAME_ICON={loteria:'🎴',bingo:'🔴',basta:'⏱',parchis:'🎲'};
 let voteShown='';
 function votePhase(v){return !v?'':v.open?(state.me&&!v.myVote?'ask':'wait'):v.result?'result':''}
 const voteBars=v=>'<div class="vote-bars">'+Object.entries(Lottery.games).map(([g,n])=>{const c=v.result?v.result.counts[g]:v.counts[g],t=Math.max(1,v.voted||Object.values(v.counts).reduce((a,b)=>a+b,0));return '<div class="vote-bar'+(v.result&&v.result.game===g?' win':'')+'"><span>'+GAME_ICON[g]+' '+n+'</span><div><i style="width:'+(c/t*100)+'%"></i></div><b>'+c+'</b></div>'}).join('')+'</div>';
@@ -328,7 +331,10 @@ $('voteBtn').onclick=openVote;$('hvVote').onclick=openVote;
 // works even if phones' clocks disagree; it's re-anchored each time a new view arrives.
 let voteAnchor=0,voteClosing=0,autoStart=null,autoStartSeq=0;
 const voteLeft=()=>{const v=state.vote;return v&&v.open?Math.max(0,v.left-(Date.now()-voteAnchor)):0};
-function startRoundNow(seq){autoStart=null;close();if(state.drawn.length||!canHost())return;if(!auto)startAuto()}
+function startRoundNow(seq){autoStart=null;close();if(state.drawn.length||!canHost())return;
+ // Modo Bebedor: the round's drinking rule is voted first; the round starts right after.
+ if(state.drink&&state.drink.needsRule){autoAfterDrink=true;return}
+ if(state.game==='parchis'){act({type:'draw'});return}if(!auto)startAuto()}
 setInterval(()=>{
  const v=state.vote;
  if(v&&v.open){const ms=voteLeft(),sec=Math.ceil(ms/1000);document.querySelectorAll('[data-vote-timer]').forEach(el=>{el.innerHTML='⏱ <b>'+sec+'</b> s para votar';el.classList.toggle('hot',sec<=10)});

@@ -15,7 +15,7 @@ const Access=(()=>{
   const c=cfg();if(!c)return Promise.resolve('');
   return check(key()).then(ok=>ok?key():new Promise(res=>{
    const ov=document.createElement('div');ov.className='lock-overlay';
-   ov.innerHTML='<form class="lock-box"><div class="lock-icon">'+(typeof Icon==='function'?Icon('lock'):'')+'</div><h2>Lotería Latina</h2><p>Escriba la clave de la familia para entrar.</p><input type="password" id="lockKey" autocomplete="current-password" placeholder="Clave" required><button class="primary" type="submit">Entrar</button><p class="lock-err" id="lockErr" hidden>Clave incorrecta. Intente de nuevo.</p></form>';
+   ov.innerHTML='<form class="lock-box"><div class="lock-icon">'+(typeof Icon==='function'?Icon('lock'):'')+'</div><h2>OSCARLEON Games</h2><p>Escriba la clave de la familia para entrar.</p><input type="password" id="lockKey" autocomplete="current-password" placeholder="Clave" required><button class="primary" type="submit">Entrar</button><p class="lock-err" id="lockErr" hidden>Clave incorrecta. Intente de nuevo.</p></form>';
    document.body.appendChild(ov);const input=ov.querySelector('#lockKey');input.focus();
    ov.querySelector('form').onsubmit=async e=>{e.preventDefault();const btn=ov.querySelector('button');btn.disabled=true;
     const v=input.value;if(await check(v)){localStorage.setItem('loteriaKey',v);ov.remove();res(v)}else{ov.querySelector('#lockErr').hidden=false;input.select()}btn.disabled=false};

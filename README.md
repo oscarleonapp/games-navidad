@@ -1,5 +1,5 @@
-# Lotería Latina
-Incluye tres juegos: **Lotería** (54 cartas ilustradas, cartón 4×4), **Bingo** (75 bolas B-I-N-G-O, cartón 5×5 con casilla libre) y **Basta** (palabras por letra). El anfitrión elige el juego antes de empezar cada ronda; salas, premios, rifas, pantalla TV y el botón de "gana quien presione primero" funcionan igual en ambos.
+# OSCARLEON Games
+Incluye cuatro juegos: **Lotería** (54 cartas ilustradas, cartón 4×4), **Bingo** (75 bolas B-I-N-G-O, cartón 5×5 con casilla libre), **Basta** (palabras por letra) y **Parchís** (por equipos de color). El anfitrión elige el juego antes de empezar cada ronda; salas, premios, rifas, pantalla TV y el botón de "gana quien presione primero" funcionan igual en ambos.
 
 Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustraciones originales, 6 patrones, narrador del navegador y servidor LAN sin dependencias externas.
 
@@ -47,6 +47,16 @@ Las voces dependen del dispositivo; para funcionamiento completamente offline, s
 
 ## Basta
 El anfitrión saca una **letra** y cada jugador escribe en su celular una palabra que empiece con esa letra para cada categoría (por defecto: Nombre, Apellido, Ciudad o país, Animal, Fruta o comida, Color, Cosa; se editan en el panel antes de empezar, junto con el número de letras y el tiempo por letra). El primero que llena todo presiona **¡BASTA!** y los demás tienen **5 segundos**; si nadie lo presiona, se cierra al acabar el tiempo. Luego todos ven las respuestas y **marcan las que no valen**: si más de la mitad marca una, vale 0. Puntaje: **100** respuesta única, **50** repetida, **0** vacía o inválida. Al terminar las letras, quien suma más puntos gana el 1er lugar de la bolsa; 2do y 3er lugar se rifan como en los otros juegos.
+
+## Parchís
+Al pulsar **Empezar partida**, los jugadores se reparten al azar en equipos de color (2 a 4 equipos). En cada turno le toca a un miembro del equipo, rotando: toca **🎲 Tirar dado** y luego la ficha resaltada. Reglas clásicas simplificadas: se sale de casa con 5; comer una ficha da +20 y llegar a la meta +10; un 6 repite tiro y tres 6 seguidos regresan la última ficha movida a casa; las casillas marcadas son seguras; la meta necesita el número exacto. Cada turno dura 45 s; si nadie juega, la laptop juega ese turno. El primer equipo con las 4 fichas en la meta gana el 1er lugar de la bolsa (se reparte entre sus miembros).
+
+## Modo Bebedor 🍺
+El anfitrión lo activa en el panel y **cada jugador decide en su celular si se anota**; nadie está obligado y siempre puede decir «Paso» (agua o refresco también cuentan). Antes de cada ronda todos votan (30 s) quién toma:
+- **Toma al que le sale**: la carta o número en su cartón; en Basta, quien deja categorías vacías; en Parchís, el equipo al que le comen una ficha.
+- **Toman a los que no les sale**: cada 5 cartas, quienes no marcaron ninguna; en Basta, el de menos puntos en la letra; en Parchís, quien saca 1.
+- **Toman el ganador y el último**: al final de la ronda (en Basta, el mejor y el peor de cada letra).
+A quien le toca le aparece «¡Salud!» en su celular; en la TV y en los demás celulares se ve quién toma.
 
 ## Bolsa y premios (en sala)
 Cada jugador aporta una cuota (por defecto Q1). La bolsa se cierra al sacar la primera carta y se reparte así (configurable en **⚙ Configurar**):

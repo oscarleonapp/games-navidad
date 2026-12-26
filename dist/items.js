@@ -11,13 +11,14 @@ const Items=(()=>{
  // Bingo card cell; 0 is the free centre square.
  const cell=(n,{mark=false,available=false}={})=>!n?'<div class="bcell free" aria-label="Casilla libre">★<small>LIBRE</small></div>':'<button class="bcell'+(mark?' marked':'')+(available?' available':'')+'" data-card="'+n+'" aria-pressed="'+mark+'" aria-label="'+letter(n)+' '+n+(available?' disponible':' aún no cantado')+'">'+n+'</button>';
  const tile=(l,cls='')=>'<div class="letter-tile'+(cls?' '+cls:'')+'"><span>'+safe(l)+'</span></div>';
- const item=(game,id)=>game==='basta'?tile(id):game==='bingo'?ball(id):card(DECK[id-1]);
+ const die=v=>'<div class="die-tile">'+(typeof Icon==='function'?Icon(v?'dice-'+v:'dices'):v)+'</div>';
+ const item=(game,id)=>game==='parchis'?die(id):game==='basta'?tile(id):game==='bingo'?ball(id):card(DECK[id-1]);
  const boardHtml=(game,board,{marks=[],drawn=[]}={})=>game==='bingo'
   ?[...L].map(l=>'<div class="bhead ball-'+l+'">'+l+'</div>').join('')+board.map(n=>cell(n,{mark:marks.includes(n),available:drawn.includes(n)})).join('')
   :board.map(c=>card(DECK[c-1],{interactive:true,mark:marks.includes(c),available:drawn.includes(c)})).join('');
- const back=game=>game==='basta'?tile('?','back'):game==='bingo'?'<div class="ball-back"><span><b>BINGO</b><small>BUENA SUERTE</small></span></div>':'<div class="card-back"><div class="ornament">✺</div><b>LOTERÍA</b><span>LATINA</span><small>BUENA SUERTE</small></div>';
- const caption=(game,id)=>game==='basta'?'Palabras que empiecen con «'+id+'»':game==='bingo'?'Columna '+letter(id)+' · número '+id:DECK[id-1].rhyme;
- const speech=(game,id)=>game==='basta'?'Letra '+id+'. ¡'+id+'!':game==='bingo'?letter(id)+'… '+id+'. ¡'+letter(id)+' '+id+'!':DECK[id-1].rhyme+'… '+DECK[id-1].name+'!';
+ const back=game=>game==='parchis'?die(0):game==='basta'?tile('?','back'):game==='bingo'?'<div class="ball-back"><span><b>BINGO</b><small>OSCARLEON GAMES</small></span></div>':'<div class="card-back"><div class="ornament">✺</div><b>LOTERÍA</b><small>OSCARLEON GAMES</small></div>';
+ const caption=(game,id)=>game==='parchis'?(id?'El dado marcó '+id:'¡Empieza la partida!'):game==='basta'?'Palabras que empiecen con «'+id+'»':game==='bingo'?'Columna '+letter(id)+' · número '+id:DECK[id-1].rhyme;
+ const speech=(game,id)=>game==='parchis'?(id?'Sacó '+id:''):game==='basta'?'Letra '+id+'. ¡'+id+'!':game==='bingo'?letter(id)+'… '+id+'. ¡'+letter(id)+' '+id+'!':DECK[id-1].rhyme+'… '+DECK[id-1].name+'!';
  // Classic 75-number caller board with the called balls lit.
  const board75=drawn=>{const d=new Set(drawn);return '<div class="b75">'+[...L].map((l,c)=>'<div class="b75-row"><b class="ball-'+l+'">'+l+'</b>'+Array.from({length:15},(_,i)=>c*15+i+1).map(n=>'<span'+(d.has(n)?' class="on"':'')+'>'+n+'</span>').join('')+'</div>').join('')+'</div>'};
  return {tile,letter,card,ball,item,boardHtml,back,caption,speech,board75,safe};
