@@ -62,7 +62,8 @@ function create(id,name='Anfitrión',game='loteria'){game=GAMES[game]?game:'lote
 function update(s,id,a){
 let p=s.players.find(p=>p.id===id),host=s.host===id;
 if(a.type==='join'){if(!p){if(s.players.length>=30)throw Error('Sala llena');s.players.push(makePlayer(id,String(a.name||'Jugador'),s.game))}}
-else if(!p)throw Error('Debe entrar a la sala');
+else if(!p&&!host)throw Error('Debe entrar a la sala');
+else if(!p&&['name','mark','claim','guess','reshuffle'].includes(a.type))throw Error('El anfitrión no está jugando en esta ronda');
 else if(a.type==='name')p.name=String(a.name||'Jugador').trim().slice(0,25)||'Jugador';
 else if(a.type==='mark'){if(!p.board.includes(a.card)||!s.drawn.includes(a.card))throw Error('Esa carta todavía no ha salido');p.marks=p.marks.includes(a.card)?p.marks.filter(x=>x!==a.card):[...p.marks,a.card]}
 else if(a.type==='claim'){if(s.winner)throw Error(s.winner.name+' presionó '+GAMES[s.game].word+' primero');if(away(s,p)>0)throw Error('Aún no ha completado el patrón');s.winner={id:p.id,name:p.name};p.wins++;award(s,s.prizes.find(x=>x.key==='first'),[p])}
@@ -71,6 +72,7 @@ else if(a.type==='reshuffle'){if(s.drawn.length)throw Error('La ronda ya comenz�
 else if(!host)throw Error('Solo el anfitrión puede hacerlo');
 else if(a.type==='draw'){if(s.winner||!s.remaining.length)throw Error('La ronda terminó');if(!s.drawn.length)s.potPlayers=s.players.length;s.drawn.push(s.remaining.pop())}
 else if(a.type==='game'){if(s.drawn.length)throw Error('Cambie el juego antes de empezar la ronda');if(!GAMES[a.game])throw Error('Juego desconocido');s.game=a.game;s.remaining=shuffle(GAMES[s.game].pool);s.players.forEach(p=>{p.board=GAMES[s.game].board();p.marks=[]})}
+else if(a.type==='hostPlays'){if(s.drawn.length)throw Error('Cámbielo antes de empezar la ronda');if(a.on&&!p){if(s.players.length>=30)throw Error('Sala llena');s.players.unshift(makePlayer(id,'Anfitrión',s.game))}else if(!a.on&&p){s.players=s.players.filter(x=>x!==p);if(s.guess&&s.guess.open)delete s.guess.answers[id]}}
 else if(a.type==='mode'){if(s.drawn.length||!patterns[a.mode])throw Error('Cambie la modalidad antes de empezar');s.mode=a.mode}
 else if(a.type==='reset'){
  // Unwon prizes roll over: cash adds to the same place next round, items are raffled again.
@@ -106,7 +108,7 @@ const me=s.players.find(p=>p.id===id),isHost=s.host===id,q=s.guess;
 const prizes=s.prizes.map(pz=>({key:pz.key,label:pz.label,kind:pz.kind,amount:amountOf(s,pz),carried:pz.carry>0,awarded:!!pz.winners,winners:(pz.winners||[]).map(w=>({name:w.name,isMe:w.id===id}))}));
 let alert=null;
 if(isHost&&s.drawn.length&&!s.winner){const pending=s.prizes.filter(x=>x.key!=='first'&&!x.winners&&(x.kind!=='cash'||amountOf(s,x)>0)).length,close=s.players.map(p=>({name:p.name,away:away(s,p)})).sort((a,b)=>a.away-b.away)[0];if(pending&&close)alert={...close,pending}}
-return {game:s.game,total:GAMES[s.game].pool.length,word:GAMES[s.game].word,round:s.round,mode:s.mode,drawn:[...s.drawn],remainingCount:s.remaining.length,revision:s.revision,isHost,
+return {hostPlays:s.players.some(p=>p.id===s.host),game:s.game,total:GAMES[s.game].pool.length,word:GAMES[s.game].word,round:s.round,mode:s.mode,drawn:[...s.drawn],remainingCount:s.remaining.length,revision:s.revision,isHost,
 winner:s.winner&&{name:s.winner.name,isMe:s.winner.id===id,amount:s.prizes.find(x=>x.key==='first').amount},
 me:me?{name:me.name,board:[...me.board],marks:[...me.marks],wins:me.wins,prizes:me.prizes,earned:me.earned}:null,
 config:{fee:s.config.feeCents,currency:s.config.currency,split:{...s.config.split}},

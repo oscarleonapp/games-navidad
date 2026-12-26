@@ -10,13 +10,14 @@ function stopAuto(){clearInterval(auto);auto=null;$('autoBtn').textContent='▶ 
 function modal(title,html){if(!$('claimOverlay').hidden)return;$('modalTitle').textContent=title;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
 function close(){if($('modal').open)$('modal').close()}
 function render(){
- const p=state.me;if(!p)return;let host=state.isHost,n=state.drawn.length,last=state.drawn.at(-1),ended=!!state.winner||!state.remainingCount,changed=last!==lastDraw||lastRound!==state.round;
+ // A host who isn't playing has no card (me=null) but still drives the game.
+ if(!state.me&&!state.isHost)return;const p=state.me||{name:'Anfitrión',board:[],marks:[],wins:0};let host=state.isHost,n=state.drawn.length,last=state.drawn.at(-1),ended=!!state.winner||!state.remainingCount,changed=last!==lastDraw||lastRound!==state.round;
  document.body.classList.toggle('is-guest',lan&&!host);document.body.classList.toggle('round-active',n>0);
  renderConn();$('roundLabel').textContent='Ronda '+state.round+' · '+Lottery.modes[state.mode];$('playerTitle').textContent=p.name==='Anfitrión'?'Mi cartón':p.name;
  const total=state.total||54,game=state.game||'loteria';$('count').textContent=n+' / '+total;$('marked').textContent=p.marks.length;$('progress').style.width=(n/total*100)+'%';$('remaining').textContent=state.remainingCount+(game==='bingo'?' bolas por salir':' cartas por salir');
  document.body.classList.toggle('game-bingo',game==='bingo');document.querySelector('h1').textContent=game==='bingo'?'¡Que comience el bingo!':'¡Que comience la lotería!';$('claim').textContent=state.word||'¡LOTERÍA!';$('claimBig').textContent=state.word||'¡LOTERÍA!';$('game').value=game;$('markTotal').textContent=game==='bingo'?24:16;$('game').disabled=!!n||!host;
  if(changed||!ready){$('current').innerHTML=last?Items.item(game,last):Items.back(game);$('rhyme').textContent=last?Items.caption(game,last):game==='bingo'?'Saque la primera bola para iniciar la ronda.':'Saque la primera carta para iniciar la ronda.';if(last&&ready&&changed)speak(Items.speech(game,last));lastDraw=last;lastRound=state.round}
- $('board').classList.toggle('bingo',game==='bingo');$('board').innerHTML=Items.boardHtml(game,p.board,{marks:p.marks,drawn:state.drawn});
+ $('board').classList.toggle('bingo',game==='bingo');$('board').innerHTML=state.me?Items.boardHtml(game,p.board,{marks:p.marks,drawn:state.drawn}):'<div class="placeholder" style="grid-column:1/-1">El anfitrión no está jugando esta ronda. Actívelo en 🎛 Modo anfitrión → «El anfitrión también juega».</div>';
  $('history').innerHTML=n?[...state.drawn].reverse().slice(0,6).map(c=>Items.item(game,c)).join(''):'<div class="placeholder">Aquí aparecerán '+(game==='bingo'?'las bolas':'las cartas')+' cantadas durante la ronda.</div>';$('deckBtn').textContent=game==='bingo'?'Ver tablero de 75 números':'Ver baraja de 54 cartas';
  $('players').innerHTML=state.players.map(x=>'<div class="player"><div class="avatar">'+safe(x.name.slice(0,1).toUpperCase())+'</div><div><b>'+safe(x.name)+(x.isMe?' (usted)':'')+'</b><small>'+(x.isHost?'Anfitrión':'Jugador')+' · '+x.marked+' marcadas'+(x.away!=null?' · <b class="away'+(x.away<=1?' hot':'')+'">'+(x.away?'a '+x.away+' '+unit(x.away):'¡completo!')+'</b>':'')+'</small></div><span class="score">'+x.wins+' 🏆'+(x.prizes?' · '+x.prizes+' 🎁':'')+(lan&&x.earned?'<br>'+money(x.earned):'')+'</span></div>').join('');
  $('mode').value=state.mode;$('mode').disabled=!!n||!host;$('shuffle').disabled=!!n;$('drawBtn').disabled=ended||!host;$('autoBtn').disabled=ended||!host;$('repeatBtn').disabled=!last;$('newRound').disabled=!host;$('claim').disabled=!!state.winner;
@@ -25,7 +26,7 @@ function render(){
  if(ended)stopAuto();
  if(state.winner)$('claimOverlay').hidden=true; // let the winner modal through
  if(state.winner&&(!lastWinner||lastWinner!==state.round)){lastWinner=state.round;if(ready)confetti(state.winner.isMe?220:90);modal('¡Tenemos ganador!','<div class="win-icon">🏆</div><div class="win">'+safe(state.winner.name)+'</div><p style="text-align:center">Completó el patrón de '+safe(Lottery.modes[state.mode].toLowerCase())+'.'+(lan&&state.winner.amount!=null?'<br>Gana el 1er lugar: <b>'+money(state.winner.amount)+'</b>':'')+'</p>'+(host?'<button class="primary" id="winNext">Jugar otra ronda</button>':'<button class="primary" id="winClose">Continuar</button>'));if($('winNext'))$('winNext').onclick=()=>{close();act({type:'reset'})};if($('winClose'))$('winClose').onclick=close}
- renderGuess();renderPrizes();renderClaim(won);
+ renderGuess();renderPrizes();renderClaim(won);renderHost();
  ready=true;
  if(holdsState()&&tvChannel)tvChannel.postMessage(tvPayload());
 }
@@ -145,11 +146,12 @@ $('prizeCfgBtn').onclick=prizeConfig;
 
 // ---- Rifas: el anfitrión elige un premio pendiente, cada jugador envía un número, el servidor sortea al revelar.
 let guessShown='';
-function guessPhase(q){return !q?'':q.open?(q.myNumber==null?'ask':'wait'):q.result?'result':''}
+// A host who isn't playing never answers: they only see the count and the reveal button.
+function guessPhase(q){return !q?'':q.open?(q.myNumber==null&&state.me?'ask':'wait'):q.result?'result':''}
 function guessModal(q,phase){
  const title='🎁 Rifa: '+q.prize;
  if(phase==='ask'){modal(title,'<p>Adivine el número que saldrá entre <b>1 y '+q.max+'</b>. Solo gana quien acierte exacto.</p><label for="guessInput">Su número</label><input id="guessInput" type="number" inputmode="numeric" min="1" max="'+q.max+'" autocomplete="off"><button class="primary" id="guessSend">Enviar número</button>');const inp=$('guessInput');inp.focus();const send=async()=>{await act({type:'guess',number:Number(inp.value)})};$('guessSend').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter')send()}}
- else if(phase==='wait'){modal(title,'<p style="text-align:center">Su número: <b class="guess-mine">'+q.myNumber+'</b></p><p style="text-align:center" id="guessCount"></p>'+(state.isHost?'<button class="primary" id="guessReveal">Revelar número ganador</button><button class="secondary full" id="guessCancel">Cancelar rifa</button>':'<p style="text-align:center">Esperando a que el anfitrión revele el número…</p>'));
+ else if(phase==='wait'){modal(title,(q.myNumber!=null?'<p style="text-align:center">Su número: <b class="guess-mine">'+q.myNumber+'</b></p>':'')+'<p style="text-align:center" id="guessCount"></p>'+(state.isHost?'<button class="primary" id="guessReveal">Revelar número ganador</button><button class="secondary full" id="guessCancel">Cancelar rifa</button>':'<p style="text-align:center">Esperando a que el anfitrión revele el número…</p>'));
   $('guessCount').textContent=q.answered+' de '+q.total+' jugadores han enviado su número';
   if($('guessReveal'))$('guessReveal').onclick=()=>act({type:'guessReveal'});if($('guessCancel'))$('guessCancel').onclick=()=>{if(confirm('¿Cancelar esta rifa? El premio sigue pendiente.')){close();act({type:'guessCancel'})}}}
  else if(phase==='result'){const r=q.result,me=r.winners.some(w=>w.isMe),amt=r.kind==='cash'?money(r.amount):'';
@@ -219,3 +221,39 @@ function castHelp(){
 }
 
 const unit=k=>(state.game==='bingo'?'bola':'carta')+(k===1?'':'s');
+
+// ---- MODO ANFITRIÓN: panel para la laptop con todo lo que el anfitrión controla en una sola vista.
+let hostMode=sessionStorage.getItem('loteriaHostMode')==='1';
+const canHost=()=>state.isHost&&net!=='guest';
+function setHostMode(on){hostMode=on;sessionStorage.setItem('loteriaHostMode',on?'1':'0');render()}
+$('hostModeBtn').onclick=()=>setHostMode(!hostMode);
+['hvGame','hvMode'].forEach(k=>$(k).innerHTML=$(k==='hvGame'?'game':'mode').innerHTML);
+$('hvGame').onchange=e=>act({type:'game',game:e.target.value});$('hvMode').onchange=e=>act({type:'mode',mode:e.target.value});
+$('hvHostPlays').onchange=e=>act({type:'hostPlays',on:e.target.checked});
+$('hvDraw').onclick=()=>$('drawBtn').click();$('hvRepeat').onclick=()=>$('repeatBtn').click();$('hvAuto').onclick=()=>$('autoBtn').click();
+$('hvInterval').onchange=e=>{$('interval').value=e.target.value;$('interval').onchange()};
+$('hvPrizeCfg').onclick=prizeConfig;$('hvTv').onclick=()=>$('tvBtn').click();$('hvNewRound').onclick=()=>$('newRound').click();
+$('hvPrizes').onclick=e=>{const b=e.target.closest('[data-raffle]');if(b)openRaffle(b.dataset.raffle)};
+$('hvRoom').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='hvCreate')startHost(P2P.newPin());else if(b.id==='hvCopy')copyText(joinUrl(sala.pin));else if(b.id==='hvRoomMore')room()};
+function renderHost(){
+ const show=hostMode&&canHost();
+ $('hostModeBtn').hidden=!canHost();$('hostModeBtn').textContent=show?(state.me?'← Ver mi cartón':'← Salir del modo anfitrión'):'🎛 MODO ANFITRIÓN';
+ document.body.classList.toggle('host-mode',show);$('hostView').hidden=!show;if(!show)return;
+ const game=state.game||'loteria',n=state.drawn.length,last=state.drawn.at(-1),total=state.total||54,ended=!!state.winner||!state.remainingCount,a=state.alert;
+ $('hvCallerTitle').textContent=game==='bingo'?'La bola':'La carta';$('hvCount').textContent=n+' / '+total;$('hvProgress').style.width=(n/total*100)+'%';
+ if($('hvCurrent').dataset.k!==game+':'+last){$('hvCurrent').dataset.k=game+':'+last;$('hvCurrent').innerHTML=last?Items.item(game,last):Items.back(game)}
+ $('hvCaption').textContent=last?Items.caption(game,last):'Pulse «Sacar» para empezar la ronda.';
+ $('hvDraw').disabled=ended;$('hvDraw').textContent=ended?'Ronda finalizada':game==='bingo'?'Sacar bola ✦':'Sacar carta ✦';$('hvAuto').disabled=ended;$('hvAuto').textContent=auto?'Ⅱ Pausar':'▶ Auto';$('hvRepeat').disabled=!last;$('hvInterval').value=$('interval').value;
+ $('hvHistory').innerHTML=game==='bingo'?Items.board75(state.drawn):[...state.drawn].reverse().slice(0,10).map(c=>Items.item(game,c)).join('');
+ $('hvAlert').hidden=!(a&&a.away<=2);if(a&&a.away<=2)$('hvAlert').innerHTML='⚠ <b>'+safe(a.name)+'</b> está a '+(a.away?a.away+' '+unit(a.away):'0 '+unit(0)+' (puede cantar ya)')+' de ganar. Quedan <b>'+a.pending+'</b> rifa(s): hágalas ahora o pasarán acumuladas.';
+ // Room box: PIN + QR so people can join straight from the laptop screen.
+ const roomKey=net+':'+(sala?sala.pin+sala.status:'');
+ if($('hvRoom').dataset.k!==roomKey){$('hvRoom').dataset.k=roomKey;$('hvRoom').innerHTML=net==='host'?'<div class="hv-room"><div class="room-qr">'+qrSvg(joinUrl(sala.pin))+'</div><div><small>PIN de la sala</small><div class="room-pin">'+sala.pin.replace(/(\d{3})(\d{3})/,'$1 $2')+'</div><p>Escaneen el código o abran la página y escriban el PIN.'+(sala.status!=='open'?' <b>(conectando…)</b>':'')+'</p><div class="room-actions"><button class="secondary" id="hvCopy">Copiar enlace</button><button class="secondary" id="hvRoomMore">Más opciones</button></div></div></div>':net==='server'?'<p>Sala LAN: los jugadores abren <b>'+safe(location.origin)+'</b> en el mismo WiFi.</p>':'<p>Todavía no hay sala. Créela para que los jugadores entren desde sus celulares con un QR o PIN.</p><button class="primary" id="hvCreate">Crear sala</button>'}
+ $('hvPlayerCount').textContent=state.players.length;
+ $('hvPlayers').innerHTML=state.players.map(x=>'<tr><td><b>'+safe(x.name)+'</b>'+(x.isHost?' <small>anfitrión</small>':'')+'</td><td>'+(x.away==null?'—':'<span class="away'+(x.away<=1?' hot':'')+'">'+(x.away?'a '+x.away+' '+unit(x.away):'¡completo!')+'</span>')+'</td><td>'+x.marked+'</td><td>'+(x.wins||'')+'</td><td>'+(x.prizes||'')+'</td><td>'+(x.earned?money(x.earned):'')+'</td></tr>').join('')||'<tr><td colspan="6">Nadie ha entrado todavía.</td></tr>';
+ $('hvRound').textContent='Ronda '+state.round;$('hvGame').value=game;$('hvMode').value=state.mode;$('hvGame').disabled=$('hvMode').disabled=$('hvHostPlays').disabled=!!n;$('hvHostPlays').checked=!!state.hostPlays;
+ $('hvPot').innerHTML=$('pot').innerHTML||'<b>'+money(state.pot.cents)+'</b> en la bolsa';
+ $('hvPrizes').innerHTML=state.prizes.map(z=>{const can=z.key!=='first'&&!z.awarded&&(z.kind!=='cash'||z.amount>0)&&!(state.guess&&state.guess.open);return '<div class="prize'+(z.awarded?' done':'')+'"><div><b>'+safe(z.label)+(z.key==='first'?' · '+safe(state.word||''):'')+'</b>'+(z.carried?'<span class="tag">acumulado</span>':'')+'<small>'+(z.awarded?'🏅 '+z.winners.map(w=>safe(w.name)).join(', '):z.key==='first'?'Gana quien presione primero':z.kind==='cash'&&!z.amount?'Se activa con 3 jugadores o más':'Pendiente')+'</small></div><span class="amount">'+(z.kind==='cash'?money(z.amount):'🎁')+'</span>'+(can?'<button class="subtle" data-raffle="'+safe(z.key)+'">Rifar</button>':'')+'</div>'}).join('')+(state.guess&&state.guess.open?'<button class="primary full" onclick="document.getElementById(\'guessBtn\').click()">🎁 Rifa abierta: revelar ('+state.guess.answered+'/'+state.guess.total+')</button>':'');
+}
+// Open the raffle dialog with a given prize already chosen.
+function openRaffle(key){$('guessBtn').onclick();const sel=$('guessPrize');if(sel){sel.value=key}}
