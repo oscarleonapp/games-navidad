@@ -1,4 +1,6 @@
 # Lotería Latina
+Incluye dos juegos: **Lotería** (54 cartas ilustradas, cartón 4×4) y **Bingo** (75 bolas B-I-N-G-O, cartón 5×5 con casilla libre). El anfitrión elige el juego antes de empezar cada ronda; salas, premios, rifas, pantalla TV y el botón de "gana quien presione primero" funcionan igual en ambos.
+
 Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustraciones originales, 6 patrones, narrador del navegador y servidor LAN sin dependencias externas.
 
 ## Jugar con otros (sala con PIN, sin servidor)

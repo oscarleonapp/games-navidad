@@ -6,10 +6,19 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.r
 const webcrypto=g.crypto&&g.crypto.getRandomValues?g.crypto:require('node:crypto').webcrypto;
 const randInt=max=>{const lim=Math.floor(0x100000000/max)*max,b=new Uint32Array(1);do webcrypto.getRandomValues(b);while(b[0]>=lim);return b[0]%max+1};
 const guessRanges=[10,20,50,100];
-const patterns={line:[...Array.from({length:4},(_,i)=>[0,1,2,3].map(j=>i*4+j)),...Array.from({length:4},(_,i)=>[0,1,2,3].map(j=>j*4+i)),[0,5,10,15],[3,6,9,12]],horizontal:Array.from({length:4},(_,i)=>[0,1,2,3].map(j=>i*4+j)),vertical:Array.from({length:4},(_,i)=>[0,1,2,3].map(j=>j*4+i)),diagonal:[[0,5,10,15],[3,6,9,12]],corners:[[0,3,12,15]],full:[Array.from({length:16},(_,i)=>i)]};
+// Winning patterns for an n×n board (cells numbered row by row).
+function makePatterns(n){const R=[...Array(n).keys()],rows=R.map(i=>R.map(j=>i*n+j)),cols=R.map(i=>R.map(j=>j*n+i)),diag=[R.map(i=>i*n+i),R.map(i=>i*n+n-1-i)];
+ return {line:[...rows,...cols,...diag],horizontal:rows,vertical:cols,diagonal:diag,corners:[[0,n-1,n*n-n,n*n-1]],full:[R.flatMap(i=>R.map(j=>i*n+j))]}}
+// Two games share everything (rooms, prizes, raffles, first-press claim); only the pool and the board differ.
+// Bingo: 75 balls, 5×5 card with column B 1-15, I 16-30, N 31-45, G 46-60, O 61-75 and a free centre (0).
+const bingoCard=()=>{const b=Array(25);for(let c=0;c<5;c++){const nums=shuffle(Array.from({length:15},(_,i)=>c*15+i+1)).slice(0,5).sort((x,y)=>x-y);for(let r=0;r<5;r++)b[r*5+c]=nums[r]}b[12]=0;return b};
+const GAMES={loteria:{size:4,pool:ids,board:()=>shuffle(ids).slice(0,16),word:'¡LOTERÍA!'},bingo:{size:5,pool:Array.from({length:75},(_,i)=>i+1),board:bingoCard,word:'¡BINGO!'}};
+const patternSets={loteria:makePatterns(4),bingo:makePatterns(5)};
+const patternsFor=game=>patternSets[game]||patternSets.loteria;
+const patterns=patternSets.loteria;
 const modes={line:'Cualquier línea',horizontal:'Línea horizontal',vertical:'Línea vertical',diagonal:'Diagonal',corners:'Cuatro esquinas',full:'Cartón lleno'};
-const cashKeys=['first','second','third'],cashLabels={first:'1er lugar · ¡Lotería!',second:'2do lugar',third:'3er lugar'};
-const makePlayer=(id,name)=>({id,name:name.slice(0,25)||'Jugador',board:shuffle(ids).slice(0,16),marks:[],wins:0,prizes:0,earned:0});
+const cashKeys=['first','second','third'],cashLabels={first:'1er lugar',second:'2do lugar',third:'3er lugar'};
+const makePlayer=(id,name,game='loteria')=>({id,name:name.slice(0,25)||'Jugador',board:GAMES[game].board(),marks:[],wins:0,prizes:0,earned:0});
 
 // ---- Prize pool. Stored in cents, but every amount is a whole quetzal (multiple of 100): nobody has coins for change.
 const potPlayers=s=>s.potPlayers??s.players.length;
@@ -36,35 +45,37 @@ function award(s,pz,winners){
  if(pz.key!=='first')winners.forEach(w=>w.prizes=(w.prizes||0)+1);
  s.history.push({round:s.round,label:pz.label,kind:pz.kind,amount:pz.amount,winners:winners.map(w=>w.name)});if(s.history.length>60)s.history.shift();
 }
-// Cards still missing (not yet drawn) for this player's closest winning pattern.
-function away(s,p){const d=new Set(s.drawn);return Math.min(...patterns[s.mode].map(pt=>pt.filter(i=>!d.has(p.board[i])).length))}
+// Cards/balls still missing (not yet drawn) for this player's closest winning pattern. The bingo free cell (0) always counts.
+function away(s,p){const d=new Set(s.drawn);d.add(0);return Math.min(...patternsFor(s.game)[s.mode].map(pt=>pt.filter(i=>!d.has(p.board[i])).length))}
 
 // Fill in fields added after a room was saved to disk by an older version.
 function migrate(s){
+ s.game=GAMES[s.game]?s.game:'loteria';if(s.prizes)s.prizes.forEach(z=>{if(z.key==='first')z.label=cashLabels.first});
  s.config=s.config||{feeCents:100,currency:'Q',split:{first:90,second:7,third:3}};s.config.feeCents=Math.max(100,Math.round(s.config.feeCents/100)*100);
  s.carry=s.carry||{first:0,second:0,third:0,items:[]};s.itemSeq=s.itemSeq||0;s.history=s.history||[];if(s.potPlayers===undefined)s.potPlayers=s.drawn.length?s.players.length:null;
  s.players.forEach(p=>{p.prizes=p.prizes||0;p.earned=p.earned||0});
  if(!s.prizes)newPrizes(s);if(s.guess&&s.guess.open&&!s.guess.prize)s.guess=null;
  return s;
 }
-function create(id,name='Anfitrión'){const s={host:id,players:[makePlayer(id,name)],drawn:[],remaining:shuffle(ids),round:1,mode:'line',winner:null,revision:0,guess:null};return migrate(s)}
+function create(id,name='Anfitrión',game='loteria'){game=GAMES[game]?game:'loteria';const s={game,host:id,players:[makePlayer(id,name,game)],drawn:[],remaining:shuffle(GAMES[game].pool),round:1,mode:'line',winner:null,revision:0,guess:null};return migrate(s)}
 
 function update(s,id,a){
 let p=s.players.find(p=>p.id===id),host=s.host===id;
-if(a.type==='join'){if(!p){if(s.players.length>=30)throw Error('Sala llena');s.players.push(makePlayer(id,String(a.name||'Jugador')))}}
+if(a.type==='join'){if(!p){if(s.players.length>=30)throw Error('Sala llena');s.players.push(makePlayer(id,String(a.name||'Jugador'),s.game))}}
 else if(!p)throw Error('Debe entrar a la sala');
 else if(a.type==='name')p.name=String(a.name||'Jugador').trim().slice(0,25)||'Jugador';
 else if(a.type==='mark'){if(!p.board.includes(a.card)||!s.drawn.includes(a.card))throw Error('Esa carta todavía no ha salido');p.marks=p.marks.includes(a.card)?p.marks.filter(x=>x!==a.card):[...p.marks,a.card]}
-else if(a.type==='claim'){if(s.winner)throw Error(s.winner.name+' presionó ¡LOTERÍA! primero');if(away(s,p)>0)throw Error('Aún no ha completado el patrón');s.winner={id:p.id,name:p.name};p.wins++;award(s,s.prizes.find(x=>x.key==='first'),[p])}
+else if(a.type==='claim'){if(s.winner)throw Error(s.winner.name+' presionó '+GAMES[s.game].word+' primero');if(away(s,p)>0)throw Error('Aún no ha completado el patrón');s.winner={id:p.id,name:p.name};p.wins++;award(s,s.prizes.find(x=>x.key==='first'),[p])}
 else if(a.type==='guess'){const q=s.guess,n=Number(a.number);if(!q||!q.open)throw Error('No hay una rifa abierta');if(q.answers[p.id]!=null)throw Error('Ya envió su número');if(!Number.isInteger(n)||n<1||n>q.max)throw Error('Escriba un número entero del 1 al '+q.max);q.answers[p.id]=n}
-else if(a.type==='reshuffle'){if(s.drawn.length)throw Error('La ronda ya comenzó');p.board=shuffle(ids).slice(0,16);p.marks=[]}
+else if(a.type==='reshuffle'){if(s.drawn.length)throw Error('La ronda ya comenzó');p.board=GAMES[s.game].board();p.marks=[]}
 else if(!host)throw Error('Solo el anfitrión puede hacerlo');
 else if(a.type==='draw'){if(s.winner||!s.remaining.length)throw Error('La ronda terminó');if(!s.drawn.length)s.potPlayers=s.players.length;s.drawn.push(s.remaining.pop())}
+else if(a.type==='game'){if(s.drawn.length)throw Error('Cambie el juego antes de empezar la ronda');if(!GAMES[a.game])throw Error('Juego desconocido');s.game=a.game;s.remaining=shuffle(GAMES[s.game].pool);s.players.forEach(p=>{p.board=GAMES[s.game].board();p.marks=[]})}
 else if(a.type==='mode'){if(s.drawn.length||!patterns[a.mode])throw Error('Cambie la modalidad antes de empezar');s.mode=a.mode}
 else if(a.type==='reset'){
  // Unwon prizes roll over: cash adds to the same place next round, items are raffled again.
  for(const pz of s.prizes)if(!pz.winners){if(pz.kind==='cash')s.carry[pz.key]+=amountOf(s,pz);else s.carry.items.push(pz.label)}
- s.round++;s.drawn=[];s.remaining=shuffle(ids);s.winner=null;s.guess=null;s.potPlayers=null;s.players.forEach(p=>{p.board=shuffle(ids).slice(0,16);p.marks=[]});newPrizes(s)}
+ s.round++;s.drawn=[];s.remaining=shuffle(GAMES[s.game].pool);s.winner=null;s.guess=null;s.potPlayers=null;s.players.forEach(p=>{p.board=GAMES[s.game].board();p.marks=[]});newPrizes(s)}
 else if(a.type==='config'){
  if(s.potPlayers!=null)throw Error('La bolsa ya está cerrada: cambie la cuota antes de sacar la primera carta');
  const fee=Number(a.fee)*100,sp={first:Number(a.first),second:Number(a.second),third:Number(a.third)};
@@ -95,7 +106,7 @@ const me=s.players.find(p=>p.id===id),isHost=s.host===id,q=s.guess;
 const prizes=s.prizes.map(pz=>({key:pz.key,label:pz.label,kind:pz.kind,amount:amountOf(s,pz),carried:pz.carry>0,awarded:!!pz.winners,winners:(pz.winners||[]).map(w=>({name:w.name,isMe:w.id===id}))}));
 let alert=null;
 if(isHost&&s.drawn.length&&!s.winner){const pending=s.prizes.filter(x=>x.key!=='first'&&!x.winners&&(x.kind!=='cash'||amountOf(s,x)>0)).length,close=s.players.map(p=>({name:p.name,away:away(s,p)})).sort((a,b)=>a.away-b.away)[0];if(pending&&close)alert={...close,pending}}
-return {round:s.round,mode:s.mode,drawn:[...s.drawn],remainingCount:s.remaining.length,revision:s.revision,isHost,
+return {game:s.game,total:GAMES[s.game].pool.length,word:GAMES[s.game].word,round:s.round,mode:s.mode,drawn:[...s.drawn],remainingCount:s.remaining.length,revision:s.revision,isHost,
 winner:s.winner&&{name:s.winner.name,isMe:s.winner.id===id,amount:s.prizes.find(x=>x.key==='first').amount},
 me:me?{name:me.name,board:[...me.board],marks:[...me.marks],wins:me.wins,prizes:me.prizes,earned:me.earned}:null,
 config:{fee:s.config.feeCents,currency:s.config.currency,split:{...s.config.split}},
@@ -105,5 +116,5 @@ guess:q&&{seq:q.seq,max:q.max,open:q.open,answered:Object.keys(q.answers).length
  result:q.result&&{number:q.result.number,label:q.result.label,kind:q.result.kind,amount:q.result.amount,each:q.result.each,rolled:q.result.rolled,answers:q.result.answers,winners:q.result.winners.map(w=>({name:w.name,isMe:w.id===id}))}},
 players:s.players.map(p=>({name:p.name,wins:p.wins,prizes:p.prizes,earned:p.earned,marked:p.marks.length,isHost:p.id===s.host,isMe:p.id===id,away:isHost&&s.drawn.length?away(s,p):null}))};
 }
-g.Lottery={create,update,view,migrate,modes,patterns,guessRanges};if(typeof module!=='undefined')module.exports=g.Lottery;
+g.Lottery={create,update,view,migrate,modes,patterns,patternsFor,games:{loteria:'Lotería',bingo:'Bingo'},guessRanges};if(typeof module!=='undefined')module.exports=g.Lottery;
 })(globalThis);

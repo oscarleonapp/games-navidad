@@ -10,8 +10,8 @@
 <div class="auto-row"><button id="autoBtn" class="secondary">▶ Auto</button><label for="interval">Cada</label><select id="interval"><option value="5">5 s</option><option value="8" selected>8 s</option><option value="12">12 s</option><option value="20">20 s</option></select></div>
 <div class="progress"><div id="progress"></div></div><p class="remaining" id="remaining">54 cartas por salir</p>
 </aside>
-<section class="board-panel"><div class="section-title"><div><small>SU TABLERO</small><h2 id="playerTitle">Mi cartón</h2></div><div class="mark-count"><b id="marked">0</b> / 16 marcadas</div></div>
-<div class="board-toolbar"><div class="mode"><label for="mode">Victoria</label><select id="mode"></select></div><button class="subtle" id="shuffle">⟳ Cambiar cartón</button></div>
+<section class="board-panel"><div class="section-title"><div><small>SU TABLERO</small><h2 id="playerTitle">Mi cartón</h2></div><div class="mark-count"><b id="marked">0</b> / <span id="markTotal">16</span> marcadas</div></div>
+<div class="board-toolbar"><div class="mode"><label for="game">Juego</label><select id="game"></select><label for="mode">Victoria</label><select id="mode"></select></div><button class="subtle" id="shuffle">⟳ Cambiar cartón</button></div>
 <div class="board" id="board"></div>
 <div class="board-footer"><div><b id="hintTitle">Marque las cartas que salgan</b><small id="hint">Complete el patrón para ganar.</small></div><button class="claim" id="claim">¡LOTERÍA!</button></div>
 </section>
@@ -20,4 +20,4 @@
 <footer><span>Hecho para jugar en familia.</span><button id="lanBtn" class="subtle">👥 Jugar con otros (sala con PIN)</button></footer>
 </main><div id="claimOverlay" class="claim-overlay" hidden><p>¡Su cartón está completo!</p><button id="claimBig" class="claim-big">¡LOTERÍA!</button><small>Gana solo quien lo presione primero</small></div><div id="toast" role="status" aria-live="polite"></div>
 <dialog id="modal"><div class="modal-head"><h2 id="modalTitle"></h2><button class="ghost close" aria-label="Cerrar">✕</button></div><div id="modalBody"></div></dialog>
-<script src="vendor/peerjs.min.js"></script><script src="vendor/qrcode.js"></script><script src="net.js"></script><script src="deck.js"></script><script src="engine.js"></script><script src="app.js"></script></body></html>
+<script src="vendor/peerjs.min.js"></script><script src="vendor/qrcode.js"></script><script src="net.js"></script><script src="deck.js"></script><script src="items.js"></script><script src="engine.js"></script><script src="app.js"></script></body></html>
