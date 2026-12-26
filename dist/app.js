@@ -29,6 +29,7 @@ function render(){
  if(state.winner&&(!lastWinner||lastWinner!==state.round)){lastWinner=state.round;if(ready)confetti(state.winner.isMe?220:90);modal('¡Tenemos ganador!','<div class="win-icon">🏆</div><div class="win">'+safe(state.winner.name)+'</div><p style="text-align:center">Completó el patrón de '+safe(Lottery.modes[state.mode].toLowerCase())+'.'+(lan&&state.winner.amount!=null?'<br>Gana el 1er lugar: <b>'+money(state.winner.amount)+'</b>':'')+'</p>'+(host?'<button class="primary" id="winNext">Jugar otra ronda</button>':'<button class="primary" id="winClose">Continuar</button>'));if($('winNext'))$('winNext').onclick=()=>{close();act({type:'reset'})};if($('winClose'))$('winClose').onclick=close}
  renderGuess();renderPrizes();renderClaim(won);
  ready=true;
+ if(!lan&&tvChannel)tvChannel.postMessage(Lottery.view(full,''));
 }
 async function api(action){const r=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,...action})});const data=await r.json();if(!r.ok)throw Error(data.error||'No se pudo conectar');return data}
 async function act(action){if(busy)return false;busy=true;try{state=lan?await api(action):Lottery.view(Lottery.update(full,id,action),id);render()}catch(e){notify(e.message)}finally{busy=false}return true}
@@ -119,3 +120,18 @@ function confetti(n){
  const ps=Array.from({length:n},()=>({x:W/2+(Math.random()-.5)*W*.4,y:H*.55,vx:(Math.random()-.5)*14,vy:-Math.random()*16-6,r:Math.random()*6+4,c:cols[Math.random()*cols.length|0],a:Math.random()*6,va:(Math.random()-.5)*.4}));
  let t=0;(function f(){x.clearRect(0,0,W,H);for(const p of ps){p.vy+=.45;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);x.restore()}if(++t<160)requestAnimationFrame(f);else c.remove()})();
 }
+
+// ---- Pantalla TV. LAN: tv.html lee /api/tv. Local: esta pestaña le envía la vista pública por BroadcastChannel.
+const tvChannel='BroadcastChannel'in window?new BroadcastChannel('loteria-tv'):null;
+if(tvChannel)tvChannel.onmessage=e=>{if(e.data&&e.data.type==='hello'&&!lan)tvChannel.postMessage(Lottery.view(full,''))};
+const tvUrl=()=>new URL('tv.html',location.href).href;
+// Presentation API: Chrome renders tv.html itself and streams it to the Chromecast (no Google Cast app to register).
+// It needs a secure context: https (GitHub Pages) or http://localhost, not http://192.168.x.x.
+let tvRequest=null;
+if('PresentationRequest'in window&&isSecureContext){try{tvRequest=new PresentationRequest([tvUrl()]);navigator.presentation.defaultRequest=tvRequest}catch(e){tvRequest=null}}
+$('tvBtn').onclick=()=>{
+ const canCast=!!tvRequest,why=!('PresentationRequest'in window)?'Este navegador no permite enviar a Chromecast desde la página (Chrome y Edge sí; en Brave active <b>brave://settings/extensions → Media Router</b>).':!isSecureContext?'Para enviar desde aquí, abra el juego en esta computadora con <b>http://localhost:'+location.port+'</b> (la dirección con números de red no lo permite).':'';
+ modal('📺 Pantalla para la TV','<p>Muestra en grande la carta cantada, las cartas que ya salieron, la bolsa, los premios, los jugadores, las rifas y el ganador.</p>'+(canCast?'<button class="primary" id="tvCast">Enviar a la TV (Chromecast)</button>':'<p>'+why+'</p>')+'<button class="secondary full" id="tvOpen">Abrir pantalla TV en otra ventana</button><p><small>Otra opción: abra la pantalla TV, póngala en pantalla completa (F11) y use el menú del navegador <b>⋮ → Enviar… → Enviar pestaña</b>.'+(lan?'':' En modo local, mantenga abierta también esta pestaña: la TV recibe la partida desde aquí.')+'</small></p>');
+ if($('tvCast'))$('tvCast').onclick=()=>tvRequest.start().then(()=>{close();notify('Pantalla enviada a la TV')}).catch(e=>notify(e.name==='NotAllowedError'||e.name==='AbortError'?'Envío cancelado':'No se encontró un Chromecast en la red'));
+ $('tvOpen').onclick=()=>{window.open(tvUrl(),'loteria-tv');close()};
+};

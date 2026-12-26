@@ -1,0 +1,24 @@
+/* Pantalla TV: pensada para 16:9 a distancia. Todo se escala con el ancho de la ventana (vw). */
+body.tv{background:radial-gradient(circle at 30% 20%,#1d4a3e,#0c2620 70%);color:#fff6df;height:100vh;overflow:hidden;font-size:1.25vw}
+.tv-head{display:flex;justify-content:space-between;align-items:center;padding:1.2vw 2.5vw;border-bottom:.3vw solid #dca748}
+.tv-head .logo{font-size:3.4vw;color:#f0c66d}.tv-head .brand strong{font-size:2.2vw;letter-spacing:.15vw}.tv-head .brand small{font-size:1.2vw;letter-spacing:.1vw;color:#f1d39b}
+.tv-pot{text-align:right;line-height:1.1}.tv-pot b{display:block;font:700 3.4vw Georgia,serif;color:#f0c66d}.tv-pot small{font-size:1vw;color:#c6d0bd;letter-spacing:.1vw}
+.tv-main{display:grid;grid-template-columns:28vw 1fr 24vw;gap:2vw;padding:1.6vw 2.5vw;height:calc(100vh - 7.5vw)}
+.tv-current{display:flex;flex-direction:column;align-items:center;min-height:0}
+.tv-card{width:min(24vw,52vh);aspect-ratio:3/4;display:flex}.tv-card .lot-card.illustrated{width:100%;border:.5vw solid #e6c47e;border-radius:.6vw;animation:reveal .35s ease-out}
+.tv-card .lot-card.illustrated .name{font-size:2vw;padding:.7vw .3vw}.tv-card .lot-card.illustrated .num{font-size:1.6vw;padding:.4vw}
+.tv-card .card-back{border-width:.6vw}.tv-card .ornament{font-size:8vw}.tv-card .card-back b{font-size:3vw}.tv-card .card-back span{font-size:2vw}.tv-card .card-back small{font-size:.9vw}
+.tv-rhyme{font:italic 1.6vw/1.4 Georgia,serif;text-align:center;color:#e8e6ce;margin:1.2vw 0;min-height:4.5vw}
+.tv-count{width:100%;display:flex;align-items:center;gap:1vw;font-weight:700;font-size:1.3vw;color:#f1d39b}.tv-count .progress{flex:1;margin:0;height:.6vw}
+.tv h2{font:700 1.6vw Georgia,serif;color:#f0c66d;margin:0 0 .8vw}
+.tv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.8vw}.tv-grid .lot-card.illustrated .name{font-size:.95vw;min-height:1.8vw;padding:.3vw .1vw}.tv-grid .lot-card.illustrated .num{font-size:.8vw}
+.tv-empty{color:#9fb3a5;font-size:1.2vw}
+.tv-side{overflow:hidden}.tv-prize{display:flex;justify-content:space-between;align-items:center;gap:.6vw;padding:.6vw 0;border-bottom:1px solid #ffffff22}
+.tv-prize b{font-size:1.25vw}.tv-prize small{display:block;font-size:1vw;color:#c6d0bd}.tv-prize>span{font:700 1.8vw Georgia,serif;color:#f0c66d;white-space:nowrap}.tv-prize.done{opacity:.6}
+.tv .tag{font-size:.7vw}
+.tv-side h2:nth-of-type(2){margin-top:1.6vw}
+.tv-player{display:flex;align-items:center;gap:.7vw;padding:.45vw 0;font-size:1.15vw}.tv-player b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tv-player>span:last-child{color:#f1d39b;font-weight:700}
+.tv-player .avatar{width:2.2vw;height:2.2vw;font-size:1vw}
+.tv-overlay{position:fixed;inset:0;z-index:10;background:#0c2620eb;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.6vw}
+.tv-overlay[hidden]{display:none}.tv-overlay h1{font:700 5vw Georgia,serif;color:#f0c66d;margin:0}.tv-overlay p{font-size:2vw;color:#e8e6ce}
+.tv-big{font-size:8vw;line-height:1}.tv-name{font:700 6vw Georgia,serif;color:#fff;line-height:1.1}.tv-number{font:700 18vw Georgia,serif;color:#e7b65a;line-height:1}

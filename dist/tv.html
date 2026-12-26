@@ -1,0 +1,9 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#103229"><title>Lotería Latina — Pantalla TV</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="art.css"><link rel="stylesheet" href="tv.css"></head><body class="tv">
+<header class="tv-head"><div class="brand"><div class="logo">✺</div><div><strong>LOTERÍA <span>LATINA</span></strong><small id="tvRound">Esperando la partida…</small></div></div><div class="tv-pot" id="tvPot"></div></header>
+<main class="tv-main">
+<section class="tv-current"><div id="tvCard" class="tv-card"><div class="card-back"><div class="ornament">✺</div><b>LOTERÍA</b><span>LATINA</span><small>BUENA SUERTE</small></div></div><p id="tvRhyme" class="tv-rhyme">¡Que comience la lotería!</p><div class="tv-count"><div class="progress"><div id="tvProgress"></div></div><span id="tvCount">0 / 54</span></div></section>
+<section class="tv-history"><h2>Cartas cantadas</h2><div id="tvHistory" class="tv-grid"></div></section>
+<aside class="tv-side"><h2>Premios</h2><div id="tvPrizes"></div><h2>Jugadores</h2><div id="tvPlayers"></div></aside>
+</main>
+<div id="tvOverlay" class="tv-overlay" hidden></div>
+<script src="deck.js"></script><script src="engine.js"></script><script src="tv.js"></script></body></html>

@@ -11,6 +11,8 @@ const validId=id=>typeof id==='string'&&id.length>=8&&id.length<=100;
 const server=http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');
  if(u.pathname==='/api/lan')return send(res,200,{lan:true});
+ // TV screen: public spectator view (no player's board, no host-only data). Viewing with an empty id matches nobody.
+ if(u.pathname==='/api/tv')return state?send(res,200,engine.view(state,'')):send(res,404,{error:'Sala no iniciada'});
  if(u.pathname==='/api/state'){const id=req.headers['x-player-id'];if(!state)return send(res,404,{error:'Sala no iniciada'});if(!validId(id)||!state.players.some(p=>p.id===id))return send(res,403,{error:'Debe entrar a la sala'});return send(res,200,engine.view(state,id))}
  if(u.pathname==='/api/action'&&req.method==='POST'){
  try{let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)throw Error('Solicitud demasiado grande')}const a=JSON.parse(raw);if(!validId(a.id))throw Error('Identificador inválido');if(!state){if(a.type!=='join')throw Error('Entre a la sala');state=engine.create(a.id,'Anfitrión')}else engine.update(state,a.id,a);save();return send(res,200,engine.view(state,a.id))}catch(e){return send(res,400,{error:e.message})}

@@ -1,0 +1,45 @@
+// Pantalla TV: solo muestra. En LAN lee la vista pública de /api/tv; en modo local la recibe de la pestaña del
+// anfitrión por BroadcastChannel (mismo navegador), así también funciona desde GitHub Pages.
+const $=id=>document.getElementById(id),C=id=>DECK[id-1];
+const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let state=null,lastKey='',lastDraw=null,winnerShown=null,resultShown=0,resultUntil=0;
+const money=c=>(state&&state.config?state.config.currency:'Q')+Math.round(c/100);
+function card(c){return '<div class="lot-card illustrated"><span class="artwork art-'+c.id+'" aria-hidden="true"></span><span class="num">'+String(c.id).padStart(2,'0')+'</span><span class="name">'+safe(c.name)+'</span></div>'}
+
+function render(){
+ if(!state)return;const s=state,n=s.drawn.length,last=s.drawn.at(-1);
+ $('tvRound').textContent='Ronda '+s.round+' · '+Lottery.modes[s.mode];
+ if(last!==lastDraw){$('tvCard').innerHTML=last?card(C(last)):'<div class="card-back"><div class="ornament">✺</div><b>LOTERÍA</b><span>LATINA</span><small>BUENA SUERTE</small></div>';$('tvRhyme').textContent=last?C(last).rhyme:'¡Que comience la lotería!';lastDraw=last}
+ $('tvCount').textContent=n+' / 54';$('tvProgress').style.width=(n/54*100)+'%';
+ $('tvHistory').innerHTML=n>1?s.drawn.slice(0,-1).reverse().slice(0,12).map(c=>card(C(c))).join(''):'<p class="tv-empty">Aquí aparecerán las cartas cantadas.</p>';
+ const lan=!!s.pot&&s.players.length>0&&s.config;
+ $('tvPot').innerHTML=s.pot?'<small>Bolsa</small><b>'+money(s.pot.cents)+'</b><small>'+s.pot.players+' × '+money(s.config.fee)+'</small>':'';
+ $('tvPrizes').innerHTML=(s.prizes||[]).map(z=>'<div class="tv-prize'+(z.awarded?' done':'')+'"><div><b>'+safe(z.label)+'</b>'+(z.carried?' <span class="tag">acumulado</span>':'')+'<small>'+(z.awarded?'🏅 '+z.winners.map(w=>safe(w.name)).join(', '):z.key==='first'?'¡Para quien cante Lotería!':z.kind==='cash'&&!z.amount?'Desde 3 jugadores':'Por rifar')+'</small></div><span>'+(z.kind==='cash'?money(z.amount):'🎁')+'</span></div>').join('')||'<p class="tv-empty">Sin premios configurados.</p>';
+ $('tvPlayers').innerHTML=[...s.players].sort((a,b)=>(b.earned||0)-(a.earned||0)||b.wins-a.wins).map(p=>'<div class="tv-player"><span class="avatar">'+safe(p.name.slice(0,1).toUpperCase())+'</span><b>'+safe(p.name)+'</b><span>'+(p.wins?p.wins+' 🏆 ':'')+(p.prizes?p.prizes+' 🎁 ':'')+(p.earned?money(p.earned):'')+'</span></div>').join('');
+ overlay();
+}
+// Priority: round winner > open raffle > a raffle result (shown for 15 s).
+function overlay(){
+ const s=state,o=$('tvOverlay'),q=s.guess;let html='',key='';
+ if(s.winner){key='w'+s.round;html='<div class="tv-big">🏆</div><h1>¡LOTERÍA!</h1><div class="tv-name">'+safe(s.winner.name)+'</div>'+(s.winner.amount!=null?'<p>Gana el 1er lugar: <b>'+money(s.winner.amount)+'</b></p>':'')}
+ else if(q&&q.open){key='q'+q.seq+':'+q.answered;html='<div class="tv-big">🎁</div><h1>Rifa: '+safe(q.prize)+'</h1><p>Escriba en su celular un número del <b>1 al '+q.max+'</b></p><div class="tv-name">'+q.answered+' / '+q.total+'</div><p>jugadores ya enviaron su número</p>'}
+ else if(q&&q.result&&(resultShown!==q.seq||Date.now()<resultUntil)){if(resultShown!==q.seq){resultShown=q.seq;resultUntil=Date.now()+15000;setTimeout(render,15100)}const r=q.result;key='r'+q.seq;
+  html='<p>Número ganador</p><div class="tv-number">'+r.number+'</div>'+(r.winners.length?'<div class="tv-name">'+r.winners.map(w=>safe(w.name)).join(', ')+'</div><p>'+(r.winners.length>1?'se reparten':'gana')+' <b>'+safe(r.label)+(r.kind==='cash'?' · '+money(r.amount):'')+'</b></p>':'<h1>Nadie acertó</h1><p>'+safe(r.label)+' sigue pendiente</p>')}
+ o.hidden=!html;if(key!==lastKey){lastKey=key;o.innerHTML=html;if(key[0]==='w'||(key[0]==='r'&&q.result.winners.length))confetti(key[0]==='w'?260:160)}
+}
+function confetti(n){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const c=document.createElement('canvas'),x=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,cols=['#e7b65a','#ba503e','#9cb883','#f6d77f','#fff6df','#c35943'];
+ c.className='confetti';document.body.appendChild(c);
+ const ps=Array.from({length:n},()=>({x:Math.random()*W,y:-20-Math.random()*H*.5,vx:(Math.random()-.5)*4,vy:Math.random()*4+3,r:Math.random()*10+6,c:cols[Math.random()*cols.length|0],a:Math.random()*6,va:(Math.random()-.5)*.3}));
+ let t=0;(function f(){x.clearRect(0,0,W,H);for(const p of ps){p.vy+=.06;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);x.restore()}if(++t<300)requestAnimationFrame(f);else c.remove()})();
+}
+
+async function init(){
+ try{const r=await fetch('api/lan',{cache:'no-store'});if(r.ok&&(await r.json()).lan){
+  const poll=async()=>{try{const r=await fetch('api/tv',{cache:'no-store'});if(r.ok){const next=await r.json();if(!state||next.revision!==state.revision){state=next;render()}}}catch(e){}};
+  poll();setInterval(poll,1000);return}}catch(e){}
+ // Local mode: the host tab broadcasts its public view on every change.
+ if('BroadcastChannel'in window){const ch=new BroadcastChannel('loteria-tv');ch.onmessage=e=>{state=e.data;render()};ch.postMessage({type:'hello'})}
+}
+init();
