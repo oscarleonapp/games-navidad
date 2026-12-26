@@ -108,3 +108,4 @@ body.host-mode .game{display:none}
 .host-view .host-alert{margin-bottom:14px;font-size:15px}.host-view .host-alert[hidden]{display:none}
 @media(max-width:1100px){.hv-grid{grid-template-columns:1fr 1fr}.hv-caller{grid-row:span 2}}
 @media(max-width:700px){.hv-grid{grid-template-columns:1fr}.hv-room{grid-template-columns:110px 1fr}.hv-room .room-qr{width:110px}.topline .host-toggle{font-size:11px;padding:6px 8px}}
+.ver{opacity:.6;font-size:11px}
