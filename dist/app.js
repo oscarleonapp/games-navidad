@@ -10,7 +10,7 @@ function card(c,{interactive=false,mark=false,available=false}={}){
 }
 function speak(c){if(!voiceOn||!c||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(c.rhyme+'… '+c.name+'!');u.lang='es-GT';let voices=speechSynthesis.getVoices();let v=voices.find(v=>v.voiceURI===voiceURI)||voices.find(v=>/es[-_]GT/i.test(v.lang))||voices.find(v=>/es[-_]MX/i.test(v.lang))||voices.find(v=>v.lang.startsWith('es'));if(v)u.voice=v;u.rate=.92;u.pitch=1.04;speechSynthesis.speak(u)}catch(e){}}
 function stopAuto(){clearInterval(auto);auto=null;$('autoBtn').textContent='▶ Auto'}
-function modal(title,html){$('modalTitle').textContent=title;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
+function modal(title,html){if(!$('claimOverlay').hidden)return;$('modalTitle').textContent=title;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
 function close(){if($('modal').open)$('modal').close()}
 function render(){
  const p=state.me;if(!p)return;let host=state.isHost,n=state.drawn.length,last=state.drawn.at(-1),ended=!!state.winner||!state.remainingCount,changed=last!==lastDraw||lastRound!==state.round;
@@ -20,21 +20,22 @@ function render(){
  if(changed||!ready){$('current').innerHTML=last?card(C(last)):'<div class="card-back"><div class="ornament">✺</div><b>LOTERÍA</b><span>LATINA</span><small>BUENA SUERTE</small></div>';$('rhyme').textContent=last?C(last).rhyme:'Saque la primera carta para iniciar la ronda.';if(last&&ready&&changed)speak(C(last));lastDraw=last;lastRound=state.round}
  $('board').innerHTML=p.board.map(c=>card(C(c),{interactive:true,mark:p.marks.includes(c),available:state.drawn.includes(c)})).join('');
  $('history').innerHTML=n?[...state.drawn].reverse().slice(0,6).map(c=>card(C(c))).join(''):'<div class="placeholder">Aquí aparecerán las cartas cantadas durante la ronda.</div>';
- $('players').innerHTML=state.players.map(x=>'<div class="player"><div class="avatar">'+safe(x.name.slice(0,1).toUpperCase())+'</div><div><b>'+safe(x.name)+(x.isMe?' (usted)':'')+'</b><small>'+(x.isHost?'Anfitrión':'Jugador')+' · '+x.marked+' marcadas</small></div><span class="score">'+x.wins+' 🏆'+(x.prizes?' · '+x.prizes+' 🎁':'')+'</span></div>').join('');
+ $('players').innerHTML=state.players.map(x=>'<div class="player"><div class="avatar">'+safe(x.name.slice(0,1).toUpperCase())+'</div><div><b>'+safe(x.name)+(x.isMe?' (usted)':'')+'</b><small>'+(x.isHost?'Anfitrión':'Jugador')+' · '+x.marked+' marcadas'+(x.away!=null?' · <b class="away'+(x.away<=1?' hot':'')+'">'+(x.away?'a '+x.away+' carta'+(x.away>1?'s':''):'¡completo!')+'</b>':'')+'</small></div><span class="score">'+x.wins+' 🏆'+(x.prizes?' · '+x.prizes+' 🎁':'')+(lan&&x.earned?'<br>'+money(x.earned):'')+'</span></div>').join('');
  $('mode').value=state.mode;$('mode').disabled=!!n||!host;$('shuffle').disabled=!!n;$('drawBtn').disabled=ended||!host;$('autoBtn').disabled=ended||!host;$('repeatBtn').disabled=!last;$('newRound').disabled=!host;$('claim').disabled=!!state.winner;
- $('drawBtn').textContent=!host?'Esperando al cantor':ended?'Ronda finalizada':'Sacar carta ✦';let won=Lottery.patterns[state.mode].some(pattern=>pattern.every(i=>p.marks.includes(p.board[i])));
- $('hintTitle').textContent=state.winner?'Ganó '+state.winner.name:won?'¡Patrón completo!':'Marque las cartas que salgan';$('hint').textContent=won?'Presione ¡LOTERÍA! para reclamar.':'Complete '+Lottery.modes[state.mode].toLowerCase()+' para ganar.';
+ $('drawBtn').textContent=!host?'Esperando al cantor':ended?'Ronda finalizada':'Sacar carta ✦';const d=new Set(state.drawn),won=Lottery.patterns[state.mode].some(pt=>pt.every(i=>d.has(p.board[i])));
+ $('hintTitle').textContent=state.winner?'Ganó '+state.winner.name:won?'¡Patrón completo!':'Marque las cartas que salgan';$('hint').textContent=won?'¡Presiónelo antes que los demás! Gana solo quien lo presione primero.':'Complete '+Lottery.modes[state.mode].toLowerCase()+' para ganar.';
  if(ended)stopAuto();
- if(state.winner&&(!lastWinner||lastWinner!==state.round)){lastWinner=state.round;modal('¡Tenemos ganador!','<div class="win-icon">🏆</div><div class="win">'+safe(state.winner.name)+'</div><p style="text-align:center">Completó el patrón de '+safe(Lottery.modes[state.mode].toLowerCase())+'.</p>'+(host?'<button class="primary" id="winNext">Jugar otra ronda</button>':'<button class="primary" id="winClose">Continuar</button>'));if($('winNext'))$('winNext').onclick=()=>{close();act({type:'reset'})};if($('winClose'))$('winClose').onclick=close}
- renderGuess();
+ if(state.winner)$('claimOverlay').hidden=true; // let the winner modal through
+ if(state.winner&&(!lastWinner||lastWinner!==state.round)){lastWinner=state.round;if(ready)confetti(state.winner.isMe?220:90);modal('¡Tenemos ganador!','<div class="win-icon">🏆</div><div class="win">'+safe(state.winner.name)+'</div><p style="text-align:center">Completó el patrón de '+safe(Lottery.modes[state.mode].toLowerCase())+'.'+(lan&&state.winner.amount!=null?'<br>Gana el 1er lugar: <b>'+money(state.winner.amount)+'</b>':'')+'</p>'+(host?'<button class="primary" id="winNext">Jugar otra ronda</button>':'<button class="primary" id="winClose">Continuar</button>'));if($('winNext'))$('winNext').onclick=()=>{close();act({type:'reset'})};if($('winClose'))$('winClose').onclick=close}
+ renderGuess();renderPrizes();renderClaim(won);
  ready=true;
 }
 async function api(action){const r=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,...action})});const data=await r.json();if(!r.ok)throw Error(data.error||'No se pudo conectar');return data}
 async function act(action){if(busy)return false;busy=true;try{state=lan?await api(action):Lottery.view(Lottery.update(full,id,action),id);render()}catch(e){notify(e.message)}finally{busy=false}return true}
 $('board').addEventListener('click',e=>{let b=e.target.closest('[data-card]');if(b)act({type:'mark',card:Number(b.dataset.card)})});
 $('mode').innerHTML=Object.entries(Lottery.modes).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');$('mode').onchange=e=>act({type:'mode',mode:e.target.value});
-$('drawBtn').onclick=()=>act({type:'draw'});$('repeatBtn').onclick=()=>{if(!voiceOn){voiceOn=true;localStorage.setItem('loteriaVoice','on')}speak(C(state.drawn.at(-1)))};
-$('shuffle').onclick=()=>act({type:'reshuffle'});$('claim').onclick=()=>act({type:'claim'});$('newRound').onclick=()=>{if(state.drawn.length&&!state.winner&&!confirm('¿Finalizar esta ronda y repartir nuevos cartones?'))return;stopAuto();act({type:'reset'})};
+$('drawBtn').onclick=()=>{const a=state.alert;if(a&&a.away<=1&&!confirm(a.name+' está a '+a.away+' carta de ganar y quedan '+a.pending+' rifa(s) pendiente(s). Si la ronda termina, pasan acumuladas a la siguiente. ¿Sacar carta de todos modos?'))return;act({type:'draw'})};$('repeatBtn').onclick=()=>{if(!voiceOn){voiceOn=true;localStorage.setItem('loteriaVoice','on')}speak(C(state.drawn.at(-1)))};
+$('shuffle').onclick=()=>act({type:'reshuffle'});$('claim').onclick=()=>act({type:'claim'});$('newRound').onclick=()=>{if(state.drawn.length&&!state.winner&&!confirm('¿Finalizar esta ronda y repartir nuevos cartones? Los premios no entregados pasan acumulados a la siguiente ronda.'))return;stopAuto();act({type:'reset'})};
 function startAuto(){if(auto){stopAuto();return}if(state.drawn.length===0)act({type:'draw'});$('autoBtn').textContent='Ⅱ Pausar';auto=setInterval(()=>tryDraw(5),Number($('interval').value)*1000)}
 // If another request is in flight, retry shortly instead of silently skipping this draw.
 async function tryDraw(left){if(!auto)return;if(!(await act({type:'draw'}))&&left>0)setTimeout(()=>tryDraw(left-1),300)}
@@ -51,23 +52,70 @@ async function init(){try{const r=await fetch('/api/lan',{cache:'no-store'});if(
 
 $("deckBtn").onclick=()=>modal("Baraja completa · 54 cartas",'<div class="modal-history gallery">'+DECK.map(c=>card(c)).join("")+'</div>');
 
-// ---- Premio sorpresa: el anfitrión abre una pregunta, cada jugador envía un número, el servidor sortea al revelar.
+// ---- Bolsa y premios (solo LAN). El dinero viene en centavos desde el motor.
+const money=c=>(state.config?state.config.currency:'Q')+(c/100).toFixed(2);
+let alertPaused='';
+function renderPrizes(){
+ $('prizePanel').style.display=lan?'':'none';if(!lan)return;
+ const host=state.isHost,pot=state.pot,a=state.alert;
+ $('prizeCfgBtn').style.display=host?'':'none';
+ $('pot').innerHTML='<b>'+money(pot.cents)+'</b> en la bolsa<small>'+pot.players+' jugador'+(pot.players>1?'es':'')+' × '+money(state.config.fee)+(pot.locked?' · cerrada':' · abierta hasta la primera carta')+'</small>';
+ $('prizes').innerHTML=state.prizes.map(z=>'<div class="prize'+(z.awarded?' done':'')+'"><div><b>'+safe(z.label)+'</b>'+(z.carried?'<span class="tag">acumulado</span>':'')+'<small>'+(z.awarded?'🏅 '+z.winners.map(w=>safe(w.name)+(w.isMe?' (usted)':'')).join(', '):z.key==='first'?'Para quien cante ¡Lotería!':'Pendiente de rifa')+'</small></div><span class="amount">'+(z.kind==='cash'?money(z.amount):'🎁')+'</span></div>').join('')+(state.history.length?'<details class="prize-history"><summary>Ganadores anteriores</summary>'+state.history.map(h=>'<p>R'+h.round+' · '+safe(h.label)+(h.amount!=null?' '+money(h.amount):'')+': <b>'+h.winners.map(safe).join(', ')+'</b></p>').join('')+'</details>':'');
+ // Host-only: warn before the round can end with raffles still pending, and pause auto mode once per round.
+ const show=host&&a&&a.away<=2;$('hostAlert').style.display=show?'':'none';
+ if(show)$('hostAlert').innerHTML='⚠ <b>'+safe(a.name)+'</b> está a '+(a.away?a.away+' carta'+(a.away>1?'s':''):'0 cartas (puede cantar ya)')+' de ganar. Quedan <b>'+a.pending+'</b> rifa(s): hágalas ahora o pasarán acumuladas.';
+ if(show&&auto&&alertPaused!==String(state.round)){alertPaused=String(state.round);stopAuto();notify('Modo automático en pausa: quedan rifas pendientes')}
+}
+function prizeConfig(){
+ const c=state.config,locked=state.pot.locked,items=state.prizes.filter(z=>z.kind==='item'),dis=locked?' disabled':'';
+ modal('⚙ Configurar premios','<label for="cfgFee">Cuota por jugador ('+safe(c.currency)+')</label><input id="cfgFee" type="number" min="0" step="0.5" value="'+(c.fee/100)+'"'+dis+'><div class="cfg-split"><label>1er lugar %<input id="cfgFirst" type="number" min="0" max="100" value="'+c.split.first+'"'+dis+'></label><label>2do %<input id="cfgSecond" type="number" min="0" max="100" value="'+c.split.second+'"'+dis+'></label><label>3er %<input id="cfgThird" type="number" min="0" max="100" value="'+c.split.third+'"'+dis+'></label></div>'+(locked?'<p>La bolsa se cerró al sacar la primera carta. Podrá cambiar la cuota en la siguiente ronda.</p>':'<button class="primary" id="cfgSave">Guardar cuota y porcentajes</button>')+'<div class="divider"></div><label for="itemLabel">Premios extra para rifar</label><div class="item-add"><input id="itemLabel" maxlength="40" placeholder="Ej. Chocolates, juguete…"><button class="secondary" id="itemAdd">Agregar</button></div><div id="itemList">'+(items.length?items.map(z=>'<div class="prize'+(z.awarded?' done':'')+'"><div><b>'+safe(z.label)+'</b>'+(z.carried?'<span class="tag">acumulado</span>':'')+'<small>'+(z.awarded?'🏅 '+z.winners.map(w=>safe(w.name)).join(', '):'Pendiente')+'</small></div>'+(z.awarded?'':'<button class="subtle" data-remove="'+safe(z.key)+'">Quitar</button>')+'</div>').join(''):'<p>No hay premios extra.</p>')+'</div>');
+ if($('cfgSave'))$('cfgSave').onclick=async()=>{await act({type:'config',fee:$('cfgFee').value,first:$('cfgFirst').value,second:$('cfgSecond').value,third:$('cfgThird').value});notify('Bolsa: '+money(state.pot.cents))};
+ const add=async()=>{const v=$('itemLabel').value;if(!v.trim())return;await act({type:'itemAdd',label:v});prizeConfig()};$('itemAdd').onclick=add;$('itemLabel').onkeydown=e=>{if(e.key==='Enter')add()};
+ $('itemList').onclick=async e=>{const b=e.target.closest('[data-remove]');if(b){await act({type:'itemRemove',key:b.dataset.remove});prizeConfig()}};
+}
+$('prizeCfgBtn').onclick=prizeConfig;
+
+// ---- Rifas: el anfitrión elige un premio pendiente, cada jugador envía un número, el servidor sortea al revelar.
 let guessShown='';
 function guessPhase(q){return !q?'':q.open?(q.myNumber==null?'ask':'wait'):q.result?'result':''}
 function guessModal(q,phase){
- if(phase==='ask'){modal('🎁 Premio sorpresa','<p>Adivine el número que saldrá entre <b>1 y '+q.max+'</b>. Solo gana quien acierte exacto.</p><label for="guessInput">Su número</label><input id="guessInput" type="number" inputmode="numeric" min="1" max="'+q.max+'" autocomplete="off"><button class="primary" id="guessSend">Enviar número</button>');const inp=$('guessInput');inp.focus();const send=async()=>{await act({type:'guess',number:Number(inp.value)})};$('guessSend').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter')send()}}
- else if(phase==='wait'){modal('🎁 Premio sorpresa','<p style="text-align:center">Su número: <b class="guess-mine">'+q.myNumber+'</b></p><p style="text-align:center" id="guessCount"></p>'+(state.isHost?'<button class="primary" id="guessReveal">Revelar número ganador</button><button class="secondary full" id="guessCancel">Cancelar premio</button>':'<p style="text-align:center">Esperando a que el anfitrión revele el número…</p>'));
-  if($('guessReveal'))$('guessReveal').onclick=()=>act({type:'guessReveal'});if($('guessCancel'))$('guessCancel').onclick=()=>{if(confirm('¿Cancelar este premio sorpresa?')){close();act({type:'guessCancel'})}}}
- else if(phase==='result'){const r=q.result,me=r.winners.some(w=>w.isMe);modal(me?'🎉 ¡Usted ganó el premio!':'🎁 Número ganador','<div class="guess-number">'+r.number+'</div>'+(r.winners.length?'<div class="win">'+r.winners.map(w=>safe(w.name)).join(', ')+'</div><p style="text-align:center">'+(r.winners.length>1?'acertaron':'acertó')+' el número.</p>':'<p style="text-align:center"><b>Nadie acertó.</b> El premio queda para la próxima.</p>')+'<details><summary>Números enviados ('+r.answers.length+')</summary><p>'+r.answers.map(a=>safe(a.name)+': <b>'+a.number+'</b>').join(' · ')+'</p></details><button class="primary" id="guessOk">Continuar</button>');$('guessOk').onclick=close}
+ const title='🎁 Rifa: '+q.prize;
+ if(phase==='ask'){modal(title,'<p>Adivine el número que saldrá entre <b>1 y '+q.max+'</b>. Solo gana quien acierte exacto.</p><label for="guessInput">Su número</label><input id="guessInput" type="number" inputmode="numeric" min="1" max="'+q.max+'" autocomplete="off"><button class="primary" id="guessSend">Enviar número</button>');const inp=$('guessInput');inp.focus();const send=async()=>{await act({type:'guess',number:Number(inp.value)})};$('guessSend').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter')send()}}
+ else if(phase==='wait'){modal(title,'<p style="text-align:center">Su número: <b class="guess-mine">'+q.myNumber+'</b></p><p style="text-align:center" id="guessCount"></p>'+(state.isHost?'<button class="primary" id="guessReveal">Revelar número ganador</button><button class="secondary full" id="guessCancel">Cancelar rifa</button>':'<p style="text-align:center">Esperando a que el anfitrión revele el número…</p>'));
+  $('guessCount').textContent=q.answered+' de '+q.total+' jugadores han enviado su número';
+  if($('guessReveal'))$('guessReveal').onclick=()=>act({type:'guessReveal'});if($('guessCancel'))$('guessCancel').onclick=()=>{if(confirm('¿Cancelar esta rifa? El premio sigue pendiente.')){close();act({type:'guessCancel'})}}}
+ else if(phase==='result'){const r=q.result,me=r.winners.some(w=>w.isMe),amt=r.kind==='cash'?money(r.amount):'';
+  modal(me?'🎉 ¡Usted ganó!':'🎁 '+r.label,'<div class="guess-number">'+r.number+'</div>'+(r.winners.length?'<div class="win">'+r.winners.map(w=>safe(w.name)).join(', ')+'</div><p style="text-align:center">'+(r.winners.length>1?'acertaron y se reparten':'acertó y gana')+' <b>'+safe(r.label)+(amt?' · '+amt:'')+'</b>'+(r.winners.length>1&&r.kind==='cash'?' ('+money(Math.floor(r.amount/r.winners.length))+' c/u)':'')+'.</p>':'<p style="text-align:center"><b>Nadie acertó.</b> '+safe(r.label)+(amt?' ('+amt+')':'')+' sigue pendiente; si no sale en esta ronda, pasa acumulado.</p>')+'<details><summary>Números enviados ('+r.answers.length+')</summary><p>'+r.answers.map(a=>safe(a.name)+': <b>'+a.number+'</b>').join(' · ')+'</p></details><button class="primary" id="guessOk">Continuar</button>');$('guessOk').onclick=close}
 }
 function renderGuess(){
  const q=state.guess,phase=guessPhase(q),btn=$('guessBtn');
  btn.style.display=lan&&(state.isHost||phase==='ask')?'':'none';
- btn.textContent=phase==='ask'?'🎁 Enviar mi número':phase==='wait'&&state.isHost?'🎁 Revelar número ('+q.answered+'/'+q.total+')':'🎁 Premio sorpresa';
+ btn.textContent=phase==='ask'?'🎁 Enviar mi número':phase==='wait'&&state.isHost?'🎁 Revelar número ('+q.answered+'/'+q.total+')':'🎁 Rifar premio';
  if(phase==='wait'&&$('guessCount'))$('guessCount').textContent=q.answered+' de '+q.total+' jugadores han enviado su número';
  const key=phase?q.seq+':'+phase:'';
  if(key!==guessShown){const first=!ready;guessShown=key;if(phase&&!(first&&phase==='result'))guessModal(q,phase);else if(!phase&&$('guessCount'))close()}
 }
 $('guessBtn').onclick=()=>{const q=state.guess,phase=guessPhase(q);if(phase==='ask'||phase==='wait')return guessModal(q,phase);
- modal('🎁 Premio sorpresa','<p>Cada jugador escribirá un número en su pantalla. Al revelar, se sortea el número ganador y se muestra a todos. Solo gana quien acierte exacto.</p><label for="guessMax">Rango</label><select id="guessMax">'+Lottery.guessRanges.map(n=>'<option value="'+n+'"'+(n===20?' selected':'')+'>Del 1 al '+n+'</option>').join('')+'</select><p>Con menos jugadores, un rango pequeño da más probabilidad de que alguien acierte.</p><button class="primary" id="guessStart">Preguntar a todos</button>');
- $('guessStart').onclick=()=>act({type:'guessStart',max:Number($('guessMax').value)})};
+ const pending=state.prizes.filter(z=>z.key!=='first'&&!z.awarded);
+ if(!pending.length)return modal('🎁 Rifar premio','<p>No quedan premios por rifar en esta ronda. Puede agregar premios extra en <b>⚙ Configurar</b>.</p>');
+ modal('🎁 Rifar premio','<p>Cada jugador escribirá un número en su pantalla. Al revelar, se sortea el número ganador y se muestra a todos. Solo gana quien acierte exacto; si nadie acierta, el premio sigue pendiente.</p><label for="guessPrize">Premio</label><select id="guessPrize">'+pending.map(z=>'<option value="'+safe(z.key)+'">'+safe(z.label)+(z.kind==='cash'?' · '+money(z.amount):'')+'</option>').join('')+'</select><label for="guessMax">Rango</label><select id="guessMax">'+Lottery.guessRanges.map(n=>'<option value="'+n+'"'+(n===10?' selected':'')+'>Del 1 al '+n+'</option>').join('')+'</select><p>Con pocos jugadores, un rango pequeño da más probabilidad de que alguien acierte.</p><button class="primary" id="guessStart">Preguntar a todos</button>');
+ $('guessStart').onclick=()=>act({type:'guessStart',max:Number($('guessMax').value),prize:$('guessPrize').value})};
+
+// ---- Botón gigante: aparece cuando su patrón ya salió completo. Gana solo quien lo presione primero (el servidor decide el orden).
+const CLAIM_WORD='¡LOTERÍA!';
+let claimShownRound=null;
+function renderClaim(won){
+ const show=won&&!state.winner,ov=$('claimOverlay');ov.hidden=!show;
+ // A <dialog> always renders above fixed overlays, so close it: the claim button must win the screen.
+ if(show)close();
+ if(show&&claimShownRound!==state.round){claimShownRound=state.round;confetti(70);if(navigator.vibrate&&navigator.userActivation&&navigator.userActivation.hasBeenActive)navigator.vibrate([120,60,120])}
+}
+$('claimBig').onclick=()=>act({type:'claim'});
+// Lightweight canvas confetti, no external libraries (works offline on the LAN).
+function confetti(n){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const c=document.createElement('canvas'),x=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,cols=['#e7b65a','#ba503e','#173e35','#9cb883','#f6d77f','#c35943'];
+ c.className='confetti';document.body.appendChild(c);
+ const ps=Array.from({length:n},()=>({x:W/2+(Math.random()-.5)*W*.4,y:H*.55,vx:(Math.random()-.5)*14,vy:-Math.random()*16-6,r:Math.random()*6+4,c:cols[Math.random()*cols.length|0],a:Math.random()*6,va:(Math.random()-.5)*.4}));
+ let t=0;(function f(){x.clearRect(0,0,W,H);for(const p of ps){p.vy+=.45;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);x.restore()}if(++t<160)requestAnimationFrame(f);else c.remove()})();
+}

@@ -2,7 +2,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const root=path.join(__dirname,'dist'),port=Number(process.env.PORT)||8787;let state;
 // Persist the room so a restart keeps the same host (and the round) instead of handing the room to whoever rejoins first.
 const saveFile=process.env.STATE_FILE||path.join(__dirname,'.loteria-sala.json');
-try{const s=JSON.parse(fs.readFileSync(saveFile,'utf8'));if(s&&typeof s.host==='string'&&Array.isArray(s.players)&&s.players.some(p=>p.id===s.host)&&Array.isArray(s.drawn)&&Array.isArray(s.remaining)&&engine.patterns[s.mode]){state=s;console.log('Sala restaurada: ronda '+s.round+', '+s.players.length+' jugadores.')}}catch(e){}
+try{const s=JSON.parse(fs.readFileSync(saveFile,'utf8'));if(s&&typeof s.host==='string'&&Array.isArray(s.players)&&s.players.some(p=>p.id===s.host)&&Array.isArray(s.drawn)&&Array.isArray(s.remaining)&&engine.patterns[s.mode]){state=engine.migrate(s);console.log('Sala restaurada: ronda '+s.round+', '+s.players.length+' jugadores.')}}catch(e){}
 // Sync write + rename: tiny file, and avoids two async writes interleaving on the temp file.
 const save=()=>{try{fs.writeFileSync(saveFile+'.tmp',JSON.stringify(state));fs.renameSync(saveFile+'.tmp',saveFile)}catch(e){console.error('No se pudo guardar la sala:',e.message)}};
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};

@@ -6,7 +6,7 @@
 <aside class="draw-panel"><div class="section-title"><div><small>EL CANTOR</small><h2>La carta</h2></div><span id="count" class="count">0 / 54</span></div>
 <div id="current" class="current empty"><div class="card-back"><div class="ornament">✺</div><b>LOTERÍA</b><span>LATINA</span><small>BUENA SUERTE</small></div></div>
 <div class="rhyme" id="rhyme">Saque la primera carta para iniciar la ronda.</div>
-<div class="draw-actions"><button class="primary" id="drawBtn">Sacar carta <span>✦</span></button><button class="square" id="repeatBtn" title="Repetir narración" aria-label="Repetir narración">🔊</button></div>
+<div id="hostAlert" class="host-alert" role="alert" style="display:none"></div><div class="draw-actions"><button class="primary" id="drawBtn">Sacar carta <span>✦</span></button><button class="square" id="repeatBtn" title="Repetir narración" aria-label="Repetir narración">🔊</button></div>
 <div class="auto-row"><button id="autoBtn" class="secondary">▶ Auto</button><label for="interval">Cada</label><select id="interval"><option value="5">5 s</option><option value="8" selected>8 s</option><option value="12">12 s</option><option value="20">20 s</option></select></div>
 <div class="progress"><div id="progress"></div></div><p class="remaining" id="remaining">54 cartas por salir</p>
 </aside>
@@ -15,9 +15,9 @@
 <div class="board" id="board"></div>
 <div class="board-footer"><div><b id="hintTitle">Marque las cartas que salgan</b><small id="hint">Complete el patrón para ganar.</small></div><button class="claim" id="claim">¡LOTERÍA!</button></div>
 </section>
-<aside class="side-panel"><div class="section-title"><div><small>LA BARAJA</small><h2>Cartas cantadas</h2></div><button id="historyBtn" class="subtle">Ver cantadas</button></div><div id="history" class="history"></div><button class="primary full guess-btn" id="guessBtn" style="display:none">🎁 Premio sorpresa</button><button class="secondary full deck-btn" id="deckBtn">Ver baraja de 54 cartas</button><div class="divider"></div><div class="section-title"><div><small>EN LA MESA</small><h2>Jugadores</h2></div><button id="playersBtn" class="subtle">Gestionar</button></div><div id="players"></div><button id="newRound" class="secondary full">⟳ Nueva ronda</button></aside>
+<aside class="side-panel"><div id="prizePanel" style="display:none"><div class="section-title"><div><small>LA BOLSA</small><h2>Premios</h2></div><button id="prizeCfgBtn" class="subtle">⚙ Configurar</button></div><div id="pot" class="pot"></div><div id="prizes"></div><button class="primary full guess-btn" id="guessBtn" style="display:none">🎁 Rifar premio</button><div class="divider"></div></div><div class="section-title"><div><small>LA BARAJA</small><h2>Cartas cantadas</h2></div><button id="historyBtn" class="subtle">Ver cantadas</button></div><div id="history" class="history"></div><button class="secondary full deck-btn" id="deckBtn">Ver baraja de 54 cartas</button><div class="divider"></div><div class="section-title"><div><small>EN LA MESA</small><h2>Jugadores</h2></div><button id="playersBtn" class="subtle">Gestionar</button></div><div id="players"></div><button id="newRound" class="secondary full">⟳ Nueva ronda</button></aside>
 </section>
 <footer><span>Hecho para jugar en familia.</span><button id="lanBtn" class="subtle">Jugar en red local (LAN)</button></footer>
-</main><div id="toast" role="status" aria-live="polite"></div>
+</main><div id="claimOverlay" class="claim-overlay" hidden><p>¡Su cartón está completo!</p><button id="claimBig" class="claim-big">¡LOTERÍA!</button><small>Gana solo quien lo presione primero</small></div><div id="toast" role="status" aria-live="polite"></div>
 <dialog id="modal"><div class="modal-head"><h2 id="modalTitle"></h2><button class="ghost close" aria-label="Cerrar">✕</button></div><div id="modalBody"></div></dialog>
 <script src="deck.js"></script><script src="engine.js"></script><script src="app.js"></script></body></html>
