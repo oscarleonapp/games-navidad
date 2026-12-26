@@ -252,7 +252,12 @@ function setHostMode(on){hostMode=on;localStorage.setItem('loteriaHostMode',on?'
 $('hostModeBtn').onclick=()=>setHostMode(!hostMode);
 ['hvGame','hvMode'].forEach(k=>$(k).innerHTML=$(k==='hvGame'?'game':'mode').innerHTML);
 $('hvGame').onchange=e=>act({type:'game',game:e.target.value});$('hvMode').onchange=e=>act({type:'mode',mode:e.target.value});
-$('hvHostPlays').onchange=e=>act({type:'hostPlays',on:e.target.checked});
+// In host mode the laptop is just the host's screen: the host doesn't play unless they tick the box (remembered here).
+const hostPlaysPref=()=>localStorage.getItem('loteriaHostPlays')==='1';
+$('hvHostPlays').onchange=e=>{localStorage.setItem('loteriaHostPlays',e.target.checked?'1':'0');act({type:'hostPlays',on:e.target.checked})};
+let syncingHost=false;
+// Applies the preference whenever it can (before the first card of a round), e.g. right after "Nueva ronda".
+function syncHostPlays(){if(syncingHost||busy||state.drawn.length||!!state.hostPlays===hostPlaysPref())return;syncingHost=true;setTimeout(()=>act({type:'hostPlays',on:hostPlaysPref()}).finally(()=>syncingHost=false),0)}
 $('hvDraw').onclick=()=>$('drawBtn').click();$('hvRepeat').onclick=()=>$('repeatBtn').click();$('hvAuto').onclick=()=>$('autoBtn').click();
 $('hvInterval').onchange=e=>{$('interval').value=e.target.value;$('interval').onchange()};
 $('hvPrizeCfg').onclick=prizeConfig;$('hvTv').onclick=()=>$('tvBtn').click();$('hvNewRound').onclick=()=>$('newRound').click();
@@ -261,7 +266,7 @@ $('hvRoom').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=
 function renderHost(){
  const show=hostMode&&canHost();
  $('hostModeBtn').hidden=!canHost();$('hostModeBtn').textContent=show?(state.me?'← Ver mi cartón':'← Salir del modo anfitrión'):'🎛 MODO ANFITRIÓN';
- document.body.classList.toggle('host-mode',show);$('hostView').hidden=!show;if(!show)return;
+ document.body.classList.toggle('host-mode',show);$('hostView').hidden=!show;if(!show)return;syncHostPlays();
  const game=state.game||'loteria',n=state.drawn.length,last=state.drawn.at(-1),total=state.total||54,ended=!!state.winner||!state.remainingCount,a=state.alert;
  $('hvCallerTitle').textContent=game==='bingo'?'La bola':'La carta';$('hvCount').textContent=n+' / '+total;$('hvProgress').style.width=(n/total*100)+'%';
  if($('hvCurrent').dataset.k!==game+':'+last){$('hvCurrent').dataset.k=game+':'+last;$('hvCurrent').innerHTML=last?Items.item(game,last):Items.back(game)}
@@ -274,7 +279,7 @@ function renderHost(){
  if($('hvRoom').dataset.k!==roomKey){$('hvRoom').dataset.k=roomKey;$('hvRoom').innerHTML=net==='host'?'<div class="hv-room"><div class="room-qr">'+qrSvg(joinUrl(sala.pin))+'</div><div><small>PIN de la sala</small><div class="room-pin">'+sala.pin.replace(/(\d{3})(\d{3})/,'$1 $2')+'</div><p>Escaneen el código o abran la página y escriban el PIN.'+(sala.status!=='open'?' <b>(conectando…)</b>':'')+'</p><div class="room-actions"><button class="secondary" id="hvCopy">Copiar enlace</button><button class="secondary" id="hvRoomMore">Más opciones</button></div></div></div>':net==='server'?'<p>Sala LAN: los jugadores abren <b>'+safe(location.origin)+'</b> en el mismo WiFi.</p>':(savedHost()?'<p>Tiene una sala guardada en esta computadora.</p><button class="primary" id="hvResume">Recuperar sala '+savedHost().pin+'</button><p><small>O empiece una nueva (los jugadores tendrán que entrar con el PIN nuevo):</small></p><button class="secondary full" id="hvCreate">Crear sala nueva</button>':'<p>Todavía no hay sala. Créela para que los jugadores entren desde sus celulares con un QR o PIN.</p><button class="primary" id="hvCreate">Crear sala</button>')}
  $('hvPlayerCount').textContent=state.players.length;
  $('hvPlayers').innerHTML=state.players.map(x=>'<tr><td><b>'+safe(x.name)+'</b>'+(x.isHost?' <small>anfitrión</small>':'')+'</td><td>'+(x.away==null?'—':'<span class="away'+(x.away<=1?' hot':'')+'">'+(x.away?'a '+x.away+' '+unit(x.away):'¡completo!')+'</span>')+'</td><td>'+x.marked+'</td><td>'+(x.wins||'')+'</td><td>'+(x.prizes||'')+'</td><td>'+(x.earned?money(x.earned):'')+'</td></tr>').join('')||'<tr><td colspan="6">Nadie ha entrado todavía.</td></tr>';
- $('hvRound').textContent='Ronda '+state.round;$('hvGame').value=game;$('hvMode').value=state.mode;$('hvGame').disabled=$('hvMode').disabled=$('hvHostPlays').disabled=!!n;$('hvHostPlays').checked=!!state.hostPlays;
+ $('hvRound').textContent='Ronda '+state.round;$('hvGame').value=game;$('hvMode').value=state.mode;$('hvGame').disabled=$('hvMode').disabled=$('hvHostPlays').disabled=!!n;$('hvHostPlays').checked=state.drawn.length?!!state.hostPlays:hostPlaysPref();
  $('hvPot').innerHTML=$('pot').innerHTML||'<b>'+money(state.pot.cents)+'</b> en la bolsa';
  $('hvPrizes').innerHTML=state.prizes.map(z=>{const can=z.key!=='first'&&!z.awarded&&(z.kind!=='cash'||z.amount>0)&&!(state.guess&&state.guess.open);return '<div class="prize'+(z.awarded?' done':'')+'"><div><b>'+safe(z.label)+(z.key==='first'?' · '+safe(state.word||''):'')+'</b>'+(z.carried?'<span class="tag">acumulado</span>':'')+'<small>'+(z.awarded?'🏅 '+z.winners.map(w=>safe(w.name)).join(', '):z.key==='first'?'Gana quien presione primero':z.kind==='cash'&&!z.amount?'Se activa con 3 jugadores o más':'Pendiente')+'</small></div><span class="amount">'+(z.kind==='cash'?money(z.amount):'🎁')+'</span>'+(can?'<button class="subtle" data-raffle="'+safe(z.key)+'">Rifar</button>':'')+'</div>'}).join('')+(state.guess&&state.guess.open?'<button class="primary full" onclick="document.getElementById(\'guessBtn\').click()">🎁 Rifa abierta: revelar ('+state.guess.answered+'/'+state.guess.total+')</button>':'');
 }

@@ -7,7 +7,7 @@ Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustracio
 1. Abra https://oscarleonapp.github.io/games-navidad/ en la computadora del anfitrión (Chrome o Edge recomendado).
 2. Pulse **👥 Jugar con otros** → **Crear sala**. Aparecen un **PIN de 6 dígitos** y un **código QR**.
 3. Cada jugador escanea el QR con su celular, o abre la página y escribe el PIN. Cada quien usa su propio internet (WiFi o datos).
-En la laptop, pulse **🎛 MODO ANFITRIÓN**: un panel con el cantor (sacar, automático), la sala con PIN y QR, la tabla de jugadores (a cuántas cartas o bolas está cada uno de ganar, marcadas, premios y lo ganado), el juego y el patrón, la bolsa, los premios con su botón **Rifar**, la pantalla TV y nueva ronda. Desmarque **«El anfitrión también juega»** si la laptop solo dirige la partida: así no tiene cartón ni paga cuota.
+En la laptop, pulse **🎛 MODO ANFITRIÓN**: un panel con el cantor (sacar, automático), la sala con PIN y QR, la tabla de jugadores (a cuántas cartas o bolas está cada uno de ganar, marcadas, premios y lo ganado), el juego y el patrón, la bolsa, los premios con su botón **Rifar**, la pantalla TV y nueva ronda. En modo anfitrión, el anfitrión **no juega** (no tiene cartón ni paga cuota). Si quiere jugar también, marque **«El anfitrión también juega»**; la laptop recuerda la elección y se aplica al empezar cada ronda.
 
 Antes de empezar la ronda, el anfitrión puede pulsar **🗳 Que voten**: cada jugador elige Lotería o Bingo en su celular, el conteo se ve en vivo (también en la TV), la votación dura **1 minuto** (o se cierra antes si votaron todos), gana el juego con más votos (un empate se sortea; si nadie vota, sigue el juego actual) y la ronda empieza sola en modo automático 5 segundos después.
 
