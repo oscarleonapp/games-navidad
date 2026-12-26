@@ -20,12 +20,13 @@ function render(){
  if(changed||!ready){$('current').innerHTML=last?card(C(last)):'<div class="card-back"><div class="ornament">✺</div><b>LOTERÍA</b><span>LATINA</span><small>BUENA SUERTE</small></div>';$('rhyme').textContent=last?C(last).rhyme:'Saque la primera carta para iniciar la ronda.';if(last&&ready&&changed)speak(C(last));lastDraw=last;lastRound=state.round}
  $('board').innerHTML=p.board.map(c=>card(C(c),{interactive:true,mark:p.marks.includes(c),available:state.drawn.includes(c)})).join('');
  $('history').innerHTML=n?[...state.drawn].reverse().slice(0,6).map(c=>card(C(c))).join(''):'<div class="placeholder">Aquí aparecerán las cartas cantadas durante la ronda.</div>';
- $('players').innerHTML=state.players.map(x=>'<div class="player"><div class="avatar">'+safe(x.name.slice(0,1).toUpperCase())+'</div><div><b>'+safe(x.name)+(x.isMe?' (usted)':'')+'</b><small>'+(x.isHost?'Anfitrión':'Jugador')+' · '+x.marked+' marcadas</small></div><span class="score">'+x.wins+' 🏆</span></div>').join('');
+ $('players').innerHTML=state.players.map(x=>'<div class="player"><div class="avatar">'+safe(x.name.slice(0,1).toUpperCase())+'</div><div><b>'+safe(x.name)+(x.isMe?' (usted)':'')+'</b><small>'+(x.isHost?'Anfitrión':'Jugador')+' · '+x.marked+' marcadas</small></div><span class="score">'+x.wins+' 🏆'+(x.prizes?' · '+x.prizes+' 🎁':'')+'</span></div>').join('');
  $('mode').value=state.mode;$('mode').disabled=!!n||!host;$('shuffle').disabled=!!n;$('drawBtn').disabled=ended||!host;$('autoBtn').disabled=ended||!host;$('repeatBtn').disabled=!last;$('newRound').disabled=!host;$('claim').disabled=!!state.winner;
  $('drawBtn').textContent=!host?'Esperando al cantor':ended?'Ronda finalizada':'Sacar carta ✦';let won=Lottery.patterns[state.mode].some(pattern=>pattern.every(i=>p.marks.includes(p.board[i])));
  $('hintTitle').textContent=state.winner?'Ganó '+state.winner.name:won?'¡Patrón completo!':'Marque las cartas que salgan';$('hint').textContent=won?'Presione ¡LOTERÍA! para reclamar.':'Complete '+Lottery.modes[state.mode].toLowerCase()+' para ganar.';
  if(ended)stopAuto();
  if(state.winner&&(!lastWinner||lastWinner!==state.round)){lastWinner=state.round;modal('¡Tenemos ganador!','<div class="win-icon">🏆</div><div class="win">'+safe(state.winner.name)+'</div><p style="text-align:center">Completó el patrón de '+safe(Lottery.modes[state.mode].toLowerCase())+'.</p>'+(host?'<button class="primary" id="winNext">Jugar otra ronda</button>':'<button class="primary" id="winClose">Continuar</button>'));if($('winNext'))$('winNext').onclick=()=>{close();act({type:'reset'})};if($('winClose'))$('winClose').onclick=close}
+ renderGuess();
  ready=true;
 }
 async function api(action){const r=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,...action})});const data=await r.json();if(!r.ok)throw Error(data.error||'No se pudo conectar');return data}
@@ -49,3 +50,24 @@ async function poll(){if(busy)return;try{const r=await fetch('/api/state',{cache
 async function init(){try{const r=await fetch('/api/lan',{cache:'no-store'});if(r.ok&&(await r.json()).lan){lan=true;state=await joinLan();render();setInterval(poll,1000);return}}catch(e){}render()}init();
 
 $("deckBtn").onclick=()=>modal("Baraja completa · 54 cartas",'<div class="modal-history gallery">'+DECK.map(c=>card(c)).join("")+'</div>');
+
+// ---- Premio sorpresa: el anfitrión abre una pregunta, cada jugador envía un número, el servidor sortea al revelar.
+let guessShown='';
+function guessPhase(q){return !q?'':q.open?(q.myNumber==null?'ask':'wait'):q.result?'result':''}
+function guessModal(q,phase){
+ if(phase==='ask'){modal('🎁 Premio sorpresa','<p>Adivine el número que saldrá entre <b>1 y '+q.max+'</b>. Solo gana quien acierte exacto.</p><label for="guessInput">Su número</label><input id="guessInput" type="number" inputmode="numeric" min="1" max="'+q.max+'" autocomplete="off"><button class="primary" id="guessSend">Enviar número</button>');const inp=$('guessInput');inp.focus();const send=async()=>{await act({type:'guess',number:Number(inp.value)})};$('guessSend').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter')send()}}
+ else if(phase==='wait'){modal('🎁 Premio sorpresa','<p style="text-align:center">Su número: <b class="guess-mine">'+q.myNumber+'</b></p><p style="text-align:center" id="guessCount"></p>'+(state.isHost?'<button class="primary" id="guessReveal">Revelar número ganador</button><button class="secondary full" id="guessCancel">Cancelar premio</button>':'<p style="text-align:center">Esperando a que el anfitrión revele el número…</p>'));
+  if($('guessReveal'))$('guessReveal').onclick=()=>act({type:'guessReveal'});if($('guessCancel'))$('guessCancel').onclick=()=>{if(confirm('¿Cancelar este premio sorpresa?')){close();act({type:'guessCancel'})}}}
+ else if(phase==='result'){const r=q.result,me=r.winners.some(w=>w.isMe);modal(me?'🎉 ¡Usted ganó el premio!':'🎁 Número ganador','<div class="guess-number">'+r.number+'</div>'+(r.winners.length?'<div class="win">'+r.winners.map(w=>safe(w.name)).join(', ')+'</div><p style="text-align:center">'+(r.winners.length>1?'acertaron':'acertó')+' el número.</p>':'<p style="text-align:center"><b>Nadie acertó.</b> El premio queda para la próxima.</p>')+'<details><summary>Números enviados ('+r.answers.length+')</summary><p>'+r.answers.map(a=>safe(a.name)+': <b>'+a.number+'</b>').join(' · ')+'</p></details><button class="primary" id="guessOk">Continuar</button>');$('guessOk').onclick=close}
+}
+function renderGuess(){
+ const q=state.guess,phase=guessPhase(q),btn=$('guessBtn');
+ btn.style.display=lan&&(state.isHost||phase==='ask')?'':'none';
+ btn.textContent=phase==='ask'?'🎁 Enviar mi número':phase==='wait'&&state.isHost?'🎁 Revelar número ('+q.answered+'/'+q.total+')':'🎁 Premio sorpresa';
+ if(phase==='wait'&&$('guessCount'))$('guessCount').textContent=q.answered+' de '+q.total+' jugadores han enviado su número';
+ const key=phase?q.seq+':'+phase:'';
+ if(key!==guessShown){const first=!ready;guessShown=key;if(phase&&!(first&&phase==='result'))guessModal(q,phase);else if(!phase&&$('guessCount'))close()}
+}
+$('guessBtn').onclick=()=>{const q=state.guess,phase=guessPhase(q);if(phase==='ask'||phase==='wait')return guessModal(q,phase);
+ modal('🎁 Premio sorpresa','<p>Cada jugador escribirá un número en su pantalla. Al revelar, se sortea el número ganador y se muestra a todos. Solo gana quien acierte exacto.</p><label for="guessMax">Rango</label><select id="guessMax">'+Lottery.guessRanges.map(n=>'<option value="'+n+'"'+(n===20?' selected':'')+'>Del 1 al '+n+'</option>').join('')+'</select><p>Con menos jugadores, un rango pequeño da más probabilidad de que alguien acierte.</p><button class="primary" id="guessStart">Preguntar a todos</button>');
+ $('guessStart').onclick=()=>act({type:'guessStart',max:Number($('guessMax').value)})};

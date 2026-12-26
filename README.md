@@ -10,7 +10,12 @@ Juego web con 54 cartas de figuras tradicionales de lotería, rimas e ilustracio
 
 Las voces dependen del dispositivo; para funcionamiento completamente offline, seleccione una voz local instalada. El servidor de desarrollo LAN es para redes de confianza, no para Internet.
 
+## Premio sorpresa (solo LAN)
+El anfitrión pulsa **🎁 Premio sorpresa**, elige un rango (1–10, 20, 50 o 100) y cada jugador escribe un número en su pantalla. Al revelar, el servidor sortea el número ganador en ese momento y lo muestra a todos junto con los nombres de quienes acertaron exacto. Si nadie acierta, no hay ganador. Los premios ganados se cuentan con 🎁 en la lista de jugadores.
+
 ## Web
+Versión publicada (modo individual): https://oscarleonapp.github.io/games-navidad/
+
 Abra dist/index.html desde un servidor HTTP estático. La versión alojada sin servidor LAN funciona en modo individual. Para una APK Android será necesario integrar el servidor nativo y empaquetar los recursos web.
 
 ## Edición ilustrada

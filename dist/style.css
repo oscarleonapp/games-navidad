@@ -58,3 +58,5 @@ button,.lot-card{-webkit-tap-highlight-color:transparent;touch-action:manipulati
 @media(max-width:365px){.topline h1{font-size:21px}.header-right .status{font-size:10px}.brand strong{font-size:13px}.board-footer b{font-size:11px}.board-footer small{font-size:10px}.board-footer .claim{font-size:16px;min-width:110px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:670px){.round-active .board-toolbar{display:none}.draw-panel .remaining{display:none}.draw-panel{padding-block:8px}.board .lot-card.illustrated{aspect-ratio:4/5}.topline h1{font-size:22px}}
+
+.guess-btn{margin-top:14px;justify-content:center}.guess-number{font:700 84px Georgia,serif;color:#b64d3a;text-align:center;line-height:1.1;margin:8px 0}.guess-mine{font-size:28px;color:#173e35}dialog details{margin-top:10px;font-size:13px;color:#56665a}dialog details summary{cursor:pointer;font-weight:700}
